@@ -174,6 +174,23 @@ export function formatUnlockDateEditorial(unlockAt?: string | null): string {
   }
 }
 
+/** Neutral label shown on the tree hover (3D) and on sealed/anonymous public cards. Never reveals the sender. */
+export const GIFT_SURPRISE_LABEL = 'Regalo sorpresa · Se abre el 25';
+
+/**
+ * Whether the sender identity must stay hidden from the public UI:
+ * anonymous gifts always, and any gift whose card is still sealed (locked / no message yet).
+ * The owner inbox may still show the real name for moderation; this only governs public surfaces.
+ */
+export function isSenderHidden(gift?: {
+  isLocked?: boolean;
+  isAnonymous?: boolean;
+  message?: string | null;
+} | null): boolean {
+  if (!gift) return true;
+  return Boolean(gift.isAnonymous || gift.isLocked || gift.message === null);
+}
+
 /**
  * Builds the clean, unique shareable URL for a user's personal tree (`/t/<slug>`).
  * Both `/t/<slug>` and `?tree=<slug>` are supported across local dev and AWS Amplify SPA routing.

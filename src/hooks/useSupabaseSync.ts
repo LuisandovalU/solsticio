@@ -141,6 +141,7 @@ export function useSupabaseSync() {
           senderEmailMasked: row.sender_email_masked,
           message: row.message ?? null,
           isLocked: Boolean(row.is_locked),
+          isAnonymous: Boolean(row.is_anonymous),
           unlockAt: treeRecord.unlockAt,
           aiVerified: Boolean(row.ai_verified),
           status: 'approved',
@@ -277,6 +278,7 @@ export function useSupabaseSync() {
               senderEmailMasked: (row.sender_email_masked as string | null) ?? null,
               message: pubGift?.message ?? null,
               isLocked: locked,
+              isAnonymous: Boolean(pubGift?.is_anonymous ?? row.is_anonymous),
               unlockAt: activeTreeUnlockAt,
               aiVerified: Boolean(row.ai_verified),
               status: 'approved',
@@ -301,7 +303,7 @@ export function useSupabaseSync() {
             if (insertedNew) {
               triggerPulse();
               void soundEngine.playGiftDropRelease();
-              toast(`✦ Nuevo regalo de ${liveGift.sender}`, {
+              toast('✦ Nuevo regalo sorpresa', {
                 description: 'Acaba de caer sobre el pedestal de terrazo.',
               });
             }

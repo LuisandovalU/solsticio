@@ -130,6 +130,8 @@ export interface GiftItem {
   senderEmailMasked?: string | null;
   message: string | null;
   isLocked?: boolean;
+  /** True when the sender chose to stay anonymous: the public UI never shows their name/avatar. */
+  isAnonymous?: boolean;
   unlockAt?: string | null;
   aiVerified?: boolean;
   status?: GiftStatus;

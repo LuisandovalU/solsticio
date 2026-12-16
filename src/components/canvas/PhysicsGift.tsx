@@ -20,6 +20,7 @@ import {
 import { soundEngine } from '../../utils/soundEngine';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
 import { evaluateElasticSpring, getIntroElapsed } from '../../utils/introTimeline';
+import { GIFT_SURPRISE_LABEL } from '../../utils/moderationUtils';
 
 interface PhysicsGiftProps {
   gift: GiftItem;
@@ -78,7 +79,7 @@ function GiftSurrealAura({
               N.º {String(pieceNumber).padStart(2, '0')}
             </span>
             <span className="opacity-35">·</span>
-            <span>{gift.sender}</span>
+            <span>{GIFT_SURPRISE_LABEL}</span>
             <span className="opacity-75">{WAX_SEALS[gift.seal].symbol}</span>
           </div>
         </Html>

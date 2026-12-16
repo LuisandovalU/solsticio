@@ -53,6 +53,7 @@ create table if not exists public.gifts (
   charm text not null default 'ninguno' check (charm in ('ninguno', 'estrella', 'campana', 'ramita')),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   ai_verified boolean not null default false,
+  is_anonymous boolean not null default false,
   spawn_x double precision not null default 1.32,
   spawn_z double precision not null default 0.94,
   rotation_y double precision not null default 0.0,
@@ -61,6 +62,9 @@ create table if not exists public.gifts (
 
 create index if not exists idx_gifts_tree_status on public.gifts(tree_id, status);
 create index if not exists idx_gifts_tree_sender on public.gifts(tree_id, sender_user_id);
+
+-- Migración idempotente si `public.gifts` ya existía sin anonimato opt-in:
+alter table public.gifts add column if not exists is_anonymous boolean not null default false;
 
 -- 3. TABLA: vip_invites (Enlaces de un solo uso para WhatsApp)
 create table if not exists public.vip_invites (
@@ -133,7 +137,7 @@ create policy "trees_owner_delete"
 --       para blindar cartas selladas antes de `unlock_at` y evitar spoilers en la bandeja del dueño.
 revoke all on public.gifts from anon, authenticated;
 grant select (
-  id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked,
+  id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, is_anonymous,
   box_color, ribbon_color, archetype, seal, pattern, ribbon_style, bow_style, charm, status, ai_verified,
   spawn_x, spawn_z, rotation_y, created_at
 ) on public.gifts to anon, authenticated;
@@ -236,9 +240,10 @@ select
   g.id,
   g.tree_id,
   g.sender_user_id,
-  g.sender_name,
-  g.sender_avatar,
-  g.sender_email_masked,
+  case when g.is_anonymous then 'Regalo sorpresa' else g.sender_name end as sender_name,
+  case when g.is_anonymous then null else g.sender_avatar end as sender_avatar,
+  case when g.is_anonymous then null else g.sender_email_masked end as sender_email_masked,
+  g.is_anonymous,
   case
     when t.unlock_at is null or now() >= t.unlock_at then g.message
     else null

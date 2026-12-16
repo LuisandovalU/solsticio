@@ -95,6 +95,7 @@ export function LeaveGiftModal() {
   const [charm, setCharm] = useState<GiftCharm>('ninguno');
   const [secretAnswer, setSecretAnswer] = useState('');
   const [manualVipInput, setManualVipInput] = useState('');
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Mobile studio step state: keeps the 3D preview pinned above while switching categories with zero scrolling
@@ -221,6 +222,7 @@ export function LeaveGiftModal() {
       charm,
       secretAnswer,
       vipToken: urlVipToken || extractVipToken(manualVipInput),
+      isAnonymous,
     });
     setIsSubmitting(false);
 
@@ -659,6 +661,23 @@ export function LeaveGiftModal() {
                             <ShieldCheck className="h-3 w-3 shrink-0" />
                             <span>Tu carta queda sellada en el regalo bajo el árbol.</span>
                           </div>
+                          <label className="mt-2.5 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-current/12 px-3 py-2">
+                            <span>
+                              <span className="block text-xs font-medium">
+                                Enviar como anónimo
+                              </span>
+                              <span className="block text-[10.5px] opacity-55">
+                                Tu nombre no se mostrará en el árbol ni en la tarjeta.
+                              </span>
+                            </span>
+                            <input
+                              type="checkbox"
+                              checked={isAnonymous}
+                              onChange={(e) => setIsAnonymous(e.target.checked)}
+                              aria-label="Enviar como anónimo"
+                              className="h-4 w-4 shrink-0 accent-[#d8b777]"
+                            />
+                          </label>
                         </div>
                       </div>
                     </div>

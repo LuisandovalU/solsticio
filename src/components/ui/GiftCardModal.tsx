@@ -8,7 +8,11 @@ import { GIFT_ARCHETYPE_META, WAX_SEALS } from '../../types/solsticio';
 import { nudgeSingleGift } from '../../utils/physicsRegistry';
 import { soundEngine } from '../../utils/soundEngine';
 import { UserAvatar } from './GoogleAuthButton';
-import { formatUnlockDateEditorial } from '../../utils/moderationUtils';
+import {
+  GIFT_SURPRISE_LABEL,
+  formatUnlockDateEditorial,
+  isSenderHidden,
+} from '../../utils/moderationUtils';
 
 export function GiftCardModal() {
   const gifts = useSolsticioStore((s) => s.gifts);
@@ -100,6 +104,10 @@ export function GiftCardModal() {
     activeGift && (activeGift.isLocked || activeGift.message === null)
   );
 
+  // Sender mystery: while sealed (or if the sender chose anonymity) never reveal name/avatar publicly.
+  const hideSender = isSenderHidden(activeGift);
+  const senderLabel = hideSender ? GIFT_SURPRISE_LABEL : activeGift?.sender;
+
   return (
     <AnimatePresence>
       {activeGift && (
@@ -116,7 +124,9 @@ export function GiftCardModal() {
             key={activeGift.id}
             role="dialog"
             aria-modal="true"
-            aria-label={`Tarjeta de regalo de ${activeGift.sender}`}
+            aria-label={
+              hideSender ? 'Tarjeta de regalo sorpresa' : `Tarjeta de regalo de ${senderLabel}`
+            }
             initial={{ opacity: 0, y: 24, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
@@ -207,25 +217,34 @@ export function GiftCardModal() {
               </blockquote>
             )}
 
-            {/* Verified Google Sender Signature + AI Verified Badge + Color Swatches */}
+            {/* Verified Sender Signature (hidden while sealed/anonymous) + AI Verified Badge + Color Swatches */}
             <div className="mt-6 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <UserAvatar
-                  name={activeGift.sender}
-                  avatarUrl={activeGift.senderAvatar}
-                  sizeClass="h-8 w-8 text-xs"
-                />
-                <div>
-                  <p className="font-serif-editorial text-xl leading-none italic opacity-90">
-                    — {activeGift.sender}
+                {!hideSender && (
+                  <>
+                    <UserAvatar
+                      name={activeGift.sender}
+                      avatarUrl={activeGift.senderAvatar}
+                      sizeClass="h-8 w-8 text-xs"
+                    />
+                    <div>
+                      <p className="font-serif-editorial text-xl leading-none italic opacity-90">
+                        — {activeGift.sender}
+                      </p>
+                      {activeGift.aiVerified && (
+                        <span className="mt-1 inline-flex items-center gap-1 text-[10px] opacity-55">
+                          <Check className="h-2.5 w-2.5" />
+                          <span>Identidad & mensaje verificados</span>
+                        </span>
+                      )}
+                    </div>
+                  </>
+                )}
+                {hideSender && (
+                  <p className="font-serif-editorial text-lg leading-none italic opacity-75">
+                    {GIFT_SURPRISE_LABEL}
                   </p>
-                  {activeGift.aiVerified && (
-                    <span className="mt-1 inline-flex items-center gap-1 text-[10px] opacity-55">
-                      <Check className="h-2.5 w-2.5" />
-                      <span>Identidad & mensaje verificados</span>
-                    </span>
-                  )}
-                </div>
+                )}
               </div>
 
               <div className="flex items-center gap-1.5" title="Colores de la pieza">

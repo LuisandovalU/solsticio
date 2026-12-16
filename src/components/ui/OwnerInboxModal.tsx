@@ -615,7 +615,14 @@ export function OwnerInboxModal() {
                           sizeClass="h-8 w-8 text-xs"
                         />
                         <div>
-                          <p className="text-xs font-semibold">{g.sender}</p>
+                          <p className="text-xs font-semibold">
+                            {g.isAnonymous ? 'Anónimo' : g.sender}
+                            {g.isAnonymous && (
+                              <span className="ml-1.5 text-[10px] font-normal opacity-55">
+                                (anónimo)
+                              </span>
+                            )}
+                          </p>
                           <p className="text-[11px] opacity-60">
                             {archetypeLabel(g.archetype)} · {WAX_SEALS[g.seal].symbol}{' '}
                             {WAX_SEALS[g.seal].label}

@@ -247,6 +247,8 @@ export interface SubmitGiftInput {
   charm?: GiftCharm;
   secretAnswer?: string;
   vipToken?: string;
+  /** When true, the sender identity stays hidden in the public UI (auth/anti-spam unchanged). */
+  isAnonymous?: boolean;
 }
 
 export interface SubmitGiftResult {
@@ -702,6 +704,7 @@ export const useSolsticioStore = create<SolsticioState>()(
               charm: input.charm,
               secretAnswer: input.secretAnswer ?? '',
               vipToken: effectiveVipToken,
+              isAnonymous: Boolean(input.isAnonymous),
             },
           });
 
@@ -735,6 +738,7 @@ export const useSolsticioStore = create<SolsticioState>()(
               senderEmailMasked: g.sender_email_masked,
               message: g.message ?? null,
               isLocked: Boolean(g.is_locked),
+              isAnonymous: Boolean(g.is_anonymous),
               unlockAt: activeTree.unlockAt,
               aiVerified: Boolean(g.ai_verified),
               status: 'approved',
@@ -874,6 +878,7 @@ export const useSolsticioStore = create<SolsticioState>()(
           senderEmailMasked: authUser.emailMasked || maskEmailAddress(authUser.email),
           message: locked ? null : sanitized.clean,
           isLocked: locked,
+          isAnonymous: Boolean(input.isAnonymous),
           unlockAt: activeTree.unlockAt,
           aiVerified: true,
           status: 'approved',

@@ -204,6 +204,8 @@ Deno.serve(async (req) => {
     const charm = String(body.charm ?? 'ninguno');
     const secretAnswer = String(body.secretAnswer ?? '');
     const vipToken = String(body.vipToken ?? '').trim();
+    // Opt-in anonymity: hides the name in the public UI only; auth, rate limits and moderation are unchanged.
+    const isAnonymous = body.isAnonymous === true;
 
     if (!treeId) {
       return jsonResponse({ error: 'Falta identificar el árbol destino.' }, 400);
@@ -481,6 +483,7 @@ Deno.serve(async (req) => {
         ribbon_style: ribbonStyle,
         bow_style: bowStyle,
         charm,
+        is_anonymous: isAnonymous,
         status: finalStatus,
         ai_verified: aiVerified,
         spawn_x: spawnX,
@@ -488,7 +491,7 @@ Deno.serve(async (req) => {
         rotation_y: rotationY,
       })
       .select(
-        'id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, box_color, ribbon_color, archetype, seal, pattern, ribbon_style, bow_style, charm, status, ai_verified, spawn_x, spawn_z, rotation_y, created_at'
+        'id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, is_anonymous, box_color, ribbon_color, archetype, seal, pattern, ribbon_style, bow_style, charm, status, ai_verified, spawn_x, spawn_z, rotation_y, created_at'
       )
       .single();
 
