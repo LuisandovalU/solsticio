@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d141c" />
+      <stop offset="100%" stop-color="#172420" />
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4d1" />
+      <stop offset="55%" stop-color="#e3be72" />
+      <stop offset="100%" stop-color="#a87b33" />
+    </linearGradient>
+    <linearGradient id="tree" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4d7a66" />
+      <stop offset="100%" stop-color="#1e3c2f" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="14.5" fill="none" stroke="#e3be72" stroke-opacity="0.28" stroke-width="1.2" />
+  <!-- Trunk -->
+  <rect x="29.2" y="48" width="5.6" height="6.5" rx="1.2" fill="#8b6239" />
+  <!-- Sculpted 3-tier evergreen silhouette -->
+  <path d="M32 28 L49 48.5 Q32 51 15 48.5 Z" fill="url(#tree)" />
+  <path d="M32 20 L45 37.5 Q32 39.5 19 37.5 Z" fill="url(#tree)" />
+  <path d="M32 13.5 L41 27.5 Q32 29 23 27.5 Z" fill="url(#tree)" />
+  <!-- Classic crimson & gold baubles -->
+  <circle cx="26" cy="43.5" r="2.1" fill="#c41e28" />
+  <circle cx="37.5" cy="42" r="2.1" fill="#e8c878" />
+  <circle cx="28" cy="33.5" r="1.8" fill="#e8c878" />
+  <circle cx="35.5" cy="24.5" r="1.6" fill="#c41e28" />
+  <!-- 24k Gold North Star -->
+  <path d="M32 6.5 L33.6 10.6 L37.8 11.2 L33.6 12.1 L32 16.2 L30.4 12.1 L26.2 11.2 L30.4 10.6 Z" fill="url(#gold)" />
+</svg>
