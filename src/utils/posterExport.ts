@@ -12,16 +12,15 @@ export interface PosterExportOptions {
 }
 
 /**
- * Captures the live WebGL <canvas> (with preserveDrawingBuffer: true) and composes
- * a museum-grade 1080x1350 (4:5) Editorial Postcard PNG ready for Instagram Stories / X.
+ * Renders a museum-grade 1080x1350 (4:5) Editorial Postcard PNG Blob from the live WebGL <canvas>.
  */
-export async function exportEditorialPoster({
+export async function renderEditorialPosterFile({
   atmosphere,
   edition,
   giftCount,
-}: PosterExportOptions): Promise<boolean> {
+}: PosterExportOptions): Promise<File | null> {
   const glCanvas = document.querySelector('canvas');
-  if (!glCanvas) return false;
+  if (!glCanvas) return null;
 
   // Ensure editorial fonts are ready before painting canvas typography
   if (document.fonts?.ready) {
@@ -34,7 +33,7 @@ export async function exportEditorialPoster({
   poster.width = W;
   poster.height = H;
   const ctx = poster.getContext('2d');
-  if (!ctx) return false;
+  if (!ctx) return null;
 
   const meta = ATMOSPHERE_META[atmosphere];
   const edMeta = EDITION_META[edition];
@@ -129,22 +128,35 @@ export async function exportEditorialPoster({
     ctx.fillRect(gx, gy, 1.2, 1.2);
   }
 
-  // 7. Trigger PNG download
+  // 7. Return File for native Web Share (Instagram / WhatsApp) or download
   return new Promise((resolve) => {
     poster.toBlob((blob) => {
       if (!blob) {
-        resolve(false);
+        resolve(null);
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `solsticio-${atmosphere}-${edition}.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
-      resolve(true);
+      resolve(
+        new File([blob], `saveourdate-${atmosphere}-${edition}.png`, {
+          type: 'image/png',
+        })
+      );
     }, 'image/png');
   });
+}
+
+export async function exportEditorialPoster(
+  options: PosterExportOptions
+): Promise<boolean> {
+  const file = await renderEditorialPosterFile(options);
+  if (!file) return false;
+
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return true;
 }

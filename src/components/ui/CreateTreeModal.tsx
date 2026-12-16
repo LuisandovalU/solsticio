@@ -35,7 +35,11 @@ import {
   slugifyTreeName,
 } from '../../utils/moderationUtils';
 import { soundEngine } from '../../utils/soundEngine';
-import { exportEditorialPoster } from '../../utils/posterExport';
+import {
+  exportEditorialPoster,
+  renderEditorialPosterFile,
+} from '../../utils/posterExport';
+import { InstagramIcon } from './HowItWorksModal';
 
 const TOPPER_OPTIONS: ReadonlyArray<{
   id: TreeTopperType;
@@ -357,6 +361,56 @@ export function CreateTreeModal() {
                     <MessageCircle className="h-4 w-4" />
                     <span>Compartir mi árbol por WhatsApp</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const count = useSolsticioStore.getState().gifts.length;
+                      try {
+                        await navigator.clipboard.writeText(finalShareUrl);
+                      } catch {
+                        // Ignore clipboard permission errors
+                      }
+                      const file = await renderEditorialPosterFile({
+                        atmosphere,
+                        edition,
+                        giftCount: count,
+                      });
+                      const nav = navigator as Navigator & {
+                        canShare?: (data?: ShareData) => boolean;
+                      };
+                      if (file && nav.share && nav.canShare?.({ files: [file] })) {
+                        try {
+                          await nav.share({
+                            files: [file],
+                            title: 'SaveOurDate',
+                            text: `Déjame un regalo en mi árbol de invierno: ${finalShareUrl}`,
+                          });
+                          return;
+                        } catch {
+                          // User cancelled or share sheet rejected files -> fallback to download
+                        }
+                      }
+                      if (file) {
+                        const url = URL.createObjectURL(file);
+                        const a = document.createElement('a');
+                        a.href = url;
+                        a.download = file.name;
+                        document.body.appendChild(a);
+                        a.click();
+                        document.body.removeChild(a);
+                        setTimeout(() => URL.revokeObjectURL(url), 1500);
+                      }
+                      toast.success('Enlace copiado y foto lista para Instagram', {
+                        description:
+                          'Abre Instagram Stories, sube la foto y pega el sticker de enlace.',
+                      });
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] px-5 py-3 text-xs font-semibold tracking-wide text-white transition-opacity hover:opacity-95"
+                  >
+                    <InstagramIcon className="h-4 w-4" />
+                    <span>Compartir en Instagram Stories</span>
+                  </button>
 
                   <button
                     type="button"
