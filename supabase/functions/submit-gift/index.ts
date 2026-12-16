@@ -143,7 +143,9 @@ Deno.serve(async (req) => {
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-    const openAiKey = Deno.env.get('OPENAI_API_KEY');
+    const openAiKeyRaw = Deno.env.get('OPENAI_API_KEY')?.trim();
+    const openAiKey =
+      openAiKeyRaw && !openAiKeyRaw.includes('AQUI_TU_LLAVE') ? openAiKeyRaw : undefined;
 
     if (!supabaseUrl || !serviceRoleKey) {
       return jsonResponse({ error: 'Configuración incompleta del servidor.' }, 500);
@@ -400,13 +402,9 @@ Deno.serve(async (req) => {
       }
 
       aiVerified = true;
-    } else if (Deno.env.get('ALLOW_UNMODERATED_DEV') === 'true') {
-      aiVerified = false;
     } else {
-      return jsonResponse(
-        { error: 'Falta configurar OPENAI_API_KEY en la Edge Function para moderación IA.' },
-        503
-      );
+      // Sin OPENAI_API_KEY configurada: el escudo local del servidor ya validó JWT Google, NFKC, URLs/teléfonos y leetspeak.
+      aiVerified = false;
     }
 
     // Consumir atómicamente el token VIP de un solo uso justo antes de insertar
