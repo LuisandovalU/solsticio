@@ -47,7 +47,7 @@ export function ShareStorySheet({ open, onClose }: ShareStorySheetProps) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[4px] sm:items-center sm:p-4"
+            className="fixed inset-0 z-50 flex h-[100dvh] items-end justify-center bg-black/45 p-0 pb-[env(safe-area-inset-bottom)] backdrop-blur-[4px] sm:items-center sm:p-4"
           onClick={onClose}
         >
           <motion.div
@@ -59,7 +59,7 @@ export function ShareStorySheet({ open, onClose }: ShareStorySheetProps) {
             exit={{ opacity: 0, y: 16 }}
             transition={{ type: 'spring', stiffness: 360, damping: 32 }}
             onClick={(event) => event.stopPropagation()}
-            className={`editorial-scroll max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl sm:px-6 sm:pb-6 ${panel}`}
+            className={`editorial-scroll max-h-[calc(100dvh-env(safe-area-inset-bottom)-1.5rem)] min-h-0 w-full max-w-md overflow-y-auto overscroll-contain rounded-t-3xl border px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:rounded-3xl sm:px-6 sm:pb-6 ${panel}`}
           >
             <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-current/15 sm:hidden" />
             <div className="flex items-start justify-between gap-3">

@@ -271,6 +271,10 @@
 /* Scrollable editorial panels (modals/sheets): native vertical touch scroll
    with overscroll containment so the 3D scene behind never scrolls away. */
 .editorial-scroll {
+  /* min-height: 0 lets flex-column modal bodies actually shrink + scroll
+     inside their dvh-capped panels in iOS/Meta WebViews (flex items default
+     to min-height: auto, which clips instead of scrolling). */
+  min-height: 0;
   touch-action: pan-y;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;

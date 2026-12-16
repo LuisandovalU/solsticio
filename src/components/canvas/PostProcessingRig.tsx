@@ -9,7 +9,7 @@ import {
 import { ToneMappingMode } from 'postprocessing';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
 import { useSceneCapture } from '../../features/story/sceneCapture';
-import { isConstrainedGpu } from '../../utils/webglRenderer';
+import { isConstrainedGpu, isMetaWebView } from '../../utils/webglRenderer';
 
 export function PostProcessingRig() {
   const atmosphere = useSolsticioStore((s) => s.atmosphere);
@@ -17,8 +17,10 @@ export function PostProcessingRig() {
   const capturing = useSceneCapture();
   // Same mount-time decision as the Canvas DPR/shadow config (see
   // isConstrainedGpu): no resize listener, so rotating/resizing never
-  // recreates the composer or re-renders this rig.
-  const [isMobileGpu] = useState(() => isConstrainedGpu());
+  // recreates the composer or re-renders this rig. Meta WebViews (Instagram /
+  // Facebook) always take this lightweight path too — no N8AO at boot, so the
+  // first frame paints fast even where the host GPU/desktop specs look fine.
+  const [isMobileGpu] = useState(() => isConstrainedGpu() || isMetaWebView());
 
   const vignetteDarkness =
     atmosphere === 'marfil' ? 0.22 : atmosphere === 'ocaso' ? 0.42 : 0.56;

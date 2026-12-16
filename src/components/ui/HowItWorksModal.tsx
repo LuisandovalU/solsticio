@@ -158,7 +158,7 @@ export function HowItWorksModal() {
             exit={{ opacity: 0, scale: 0.97, y: 14 }}
             transition={{ type: 'spring', stiffness: 340, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-3xl ${panelClass}`}
+            className={`relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:max-h-[85dvh] sm:rounded-3xl ${panelClass}`}
           >
             {/* Mobile pull handle + Fixed Header */}
             <div
@@ -244,7 +244,7 @@ export function HowItWorksModal() {
             </div>
 
             {/* Accordion FAQ List */}
-            <div className="editorial-scroll flex-1 overflow-y-auto px-5 py-2 sm:px-6">
+            <div className="editorial-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-2 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
               <div
                 className={`divide-y ${
                   isLight ? 'divide-[#191917]/10' : 'divide-white/10'

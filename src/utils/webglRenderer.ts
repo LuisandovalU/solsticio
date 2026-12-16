@@ -63,6 +63,18 @@ export function createSafeWebGLRenderer(defaults: RendererDefaults = {}): THREE.
 }
 
 /**
+ * True when running inside a Meta integrated browser (Instagram / Facebook
+ * WebView): `Instagram` in IG's UA, `FBAN`/`FBAV` in FB's, or a generic
+ * WebView token (`WebView` / Android `wv`). These shells throttle the main
+ * thread, overlay their own chrome over the bottom of the viewport and often
+ * software-rasterize WebGL, so the scene must boot on the lightest path.
+ */
+export function isMetaWebView(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /(Instagram|FBAN|FBAV|WebView|;\s*wv\))/.test(navigator.userAgent || '');
+}
+
+/**
  * True for phones/tablets and low-end hardware where full DPR, shadow maps,
  * N8AO and high particle counts would jeopardize frame rate. Evaluated once
  * at startup by callers (mount-time), so a later resize/rotate never churns
@@ -70,6 +82,9 @@ export function createSafeWebGLRenderer(defaults: RendererDefaults = {}): THREE.
  */
 export function isConstrainedGpu(): boolean {
   if (typeof window === 'undefined') return false;
+  // Meta WebViews always take the constrained path (dpr cap, no shadow maps,
+  // no N8AO) regardless of the host device's reported capabilities.
+  if (isMetaWebView()) return true;
   if (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768) return true;
   // Low-end laptops/desktops: few logical cores or little device memory.
   if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) {

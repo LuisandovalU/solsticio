@@ -244,7 +244,7 @@ export function CreateTreeModal() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
           /* El árbol queda a la vista: hoja inferior en pantallas chicas y panel lateral en escritorio. */
-          className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center bg-transparent p-0 lg:items-stretch lg:justify-end lg:p-4"
+          className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center bg-transparent p-0 pb-[env(safe-area-inset-bottom)] lg:items-stretch lg:justify-end lg:p-4"
         >
           <motion.div
             key="create-tree-drawer"
@@ -255,7 +255,7 @@ export function CreateTreeModal() {
             animate={{ opacity: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, x: 24, y: 16 }}
             transition={{ type: 'spring', stiffness: 330, damping: 30 }}
-            className={`pointer-events-auto relative flex max-h-[min(92dvh,720px)] w-full flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl lg:max-h-none lg:h-full lg:w-[min(400px,36vw)] lg:rounded-3xl ${panelClass}`}
+            className={`pointer-events-auto relative flex max-h-[min(85dvh,720px)] w-full flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl lg:max-h-none lg:h-full lg:w-[min(400px,36vw)] lg:rounded-3xl ${panelClass}`}
           >
             {/* Header */}
             <div

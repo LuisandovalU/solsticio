@@ -280,7 +280,7 @@ export function LeaveGiftModal() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
           onClick={() => setLeaveGiftOpen(false)}
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[6px] sm:items-center sm:p-4"
+          className="fixed inset-0 z-40 flex h-[100dvh] items-end justify-center bg-black/50 p-0 pb-[env(safe-area-inset-bottom)] backdrop-blur-[6px] sm:items-center sm:p-4"
         >
           <motion.div
             key="leave-gift-dialog"
@@ -292,7 +292,7 @@ export function LeaveGiftModal() {
             exit={{ opacity: 0, scale: 0.97, y: 14 }}
             transition={{ type: 'spring', stiffness: 330, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:rounded-3xl ${panelClass}`}
+            className={`relative flex max-h-[85dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:rounded-3xl ${panelClass}`}
           >
             {/* Compact Fixed Header with integrated user chip (saves ~60px vertical space on mobile) */}
             <div
@@ -444,7 +444,7 @@ export function LeaveGiftModal() {
                     </div>
 
                     {/* Controls Tray (Zero scroll needed per tab on mobile; independent right-only scroll on desktop) */}
-                    <div className="editorial-scroll flex-1 overflow-y-auto px-4 py-2.5 md:space-y-4 md:px-6 md:py-5">
+                    <div className="editorial-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2.5 md:space-y-4 md:px-6 md:py-5">
                       {/* TAB 1 (Mobile) / SECTION 1 (Desktop): FORMA + COLOR DE CAJA */}
                       <div
                         className={`${
