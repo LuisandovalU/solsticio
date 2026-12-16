@@ -588,14 +588,22 @@ export const useSolsticioStore = create<SolsticioState>()(
           isHowItWorksOpen: isCreateTreeOpen ? false : s.isHowItWorksOpen,
         })),
 
-      setHowItWorksOpen: (isHowItWorksOpen) =>
+      setHowItWorksOpen: (isHowItWorksOpen) => {
+        if (isHowItWorksOpen && typeof window !== 'undefined') {
+          try {
+            window.localStorage.setItem('saveourdate-seen-guide-v1', '1');
+          } catch {
+            // Ignore storage quota / privacy mode errors
+          }
+        }
         set((s) => ({
           isHowItWorksOpen,
           selectedGiftId: isHowItWorksOpen ? null : s.selectedGiftId,
           isLeaveGiftOpen: isHowItWorksOpen ? false : s.isLeaveGiftOpen,
           isOwnerInboxOpen: isHowItWorksOpen ? false : s.isOwnerInboxOpen,
           isCreateTreeOpen: isHowItWorksOpen ? false : s.isCreateTreeOpen,
-        })),
+        }));
+      },
 
       submitGift: async (input) => {
         const { authUser, activeTree, gifts, pendingGifts, vipInvites, urlVipToken } =

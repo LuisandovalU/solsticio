@@ -26,6 +26,29 @@ export function App() {
     return () => window.clearTimeout(fallback);
   }, [introComplete, setIntroComplete]);
 
+  // First-time visitor welcome: let them admire the 3D tree for ~2.6s after intro, then show "Cómo funciona" once
+  useEffect(() => {
+    if (!introComplete) return;
+    try {
+      if (window.localStorage.getItem('saveourdate-seen-guide-v1') === '1') return;
+    } catch {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const s = useSolsticioStore.getState();
+      if (
+        !s.selectedGiftId &&
+        !s.isLeaveGiftOpen &&
+        !s.isCreateTreeOpen &&
+        !s.isOwnerInboxOpen &&
+        !s.isHowItWorksOpen
+      ) {
+        s.setHowItWorksOpen(true);
+      }
+    }, 2600);
+    return () => window.clearTimeout(timer);
+  }, [introComplete]);
+
   // Lazy unlock Tone.js audio context on first organic user gesture
   useEffect(() => {
     const unlock = () => {
