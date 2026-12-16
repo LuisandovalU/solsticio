@@ -63,12 +63,15 @@ export function App() {
         void orientation.requestPermission().catch(() => undefined);
       }
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchend', unlock);
       window.removeEventListener('keydown', unlock);
     };
     window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('touchend', unlock, { passive: true });
     window.addEventListener('keydown', unlock, { passive: true });
     return () => {
       window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('touchend', unlock);
       window.removeEventListener('keydown', unlock);
     };
   }, []);

@@ -144,6 +144,117 @@ export async function renderEditorialPosterFile({
   });
 }
 
+export interface StoryPosterOptions extends PosterExportOptions {
+  ownerName: string;
+  shareUrl: string;
+}
+
+function canvasToFile(canvas: HTMLCanvasElement, filename: string): Promise<File | null> {
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => {
+      if (!blob) {
+        resolve(null);
+        return;
+      }
+      resolve(new File([blob], filename, { type: 'image/png' }));
+    }, 'image/png');
+  });
+}
+
+/**
+ * 1080x1920 story frame for WhatsApp Status and Instagram Stories.
+ * Text stays inside the safe area those apps cover with their own controls.
+ */
+export async function renderStoryPosterFile({
+  atmosphere,
+  edition,
+  giftCount,
+  ownerName,
+  shareUrl,
+}: StoryPosterOptions): Promise<File | null> {
+  const glCanvas = document.querySelector('canvas');
+  if (!glCanvas) return null;
+
+  if (document.fonts?.ready) {
+    await document.fonts.ready;
+  }
+
+  const W = 1080;
+  const H = 1920;
+  const story = document.createElement('canvas');
+  story.width = W;
+  story.height = H;
+  const ctx = story.getContext('2d');
+  if (!ctx) return null;
+
+  const meta = ATMOSPHERE_META[atmosphere];
+  const edMeta = EDITION_META[edition];
+
+  ctx.fillStyle = meta.posterPaperHex;
+  ctx.fillRect(0, 0, W, H);
+
+  const frameX = 72;
+  const frameY = 430;
+  const frameW = W - frameX * 2;
+  const frameH = 1040;
+  const scale = Math.min(frameW / glCanvas.width, frameH / glCanvas.height);
+  const drawW = glCanvas.width * scale;
+  const drawH = glCanvas.height * scale;
+  ctx.drawImage(
+    glCanvas,
+    frameX + (frameW - drawW) / 2,
+    frameY + (frameH - drawH) / 2,
+    drawW,
+    drawH
+  );
+
+  ctx.strokeStyle = meta.posterBorderHex;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(frameX, frameY, frameW, frameH);
+
+  ctx.fillStyle = meta.posterInkHex;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+
+  ctx.font = 'italic 600 72px "Bodoni Moda", "Didot", serif';
+  ctx.fillText('SaveOurDate', W / 2, 250);
+
+  ctx.globalAlpha = 0.72;
+  ctx.font = '500 28px "Outfit", -apple-system, sans-serif';
+  ctx.fillText(`Árbol de ${ownerName}`.slice(0, 42), W / 2, 318);
+
+  ctx.globalAlpha = 0.5;
+  ctx.font = '600 18px "Cinzel", "Times New Roman", serif';
+  ctx.fillText(
+    `N.º ${String(giftCount).padStart(2, '0')} REGALOS  ·  ${edMeta.label.toUpperCase()}`,
+    W / 2,
+    368
+  );
+
+  ctx.globalAlpha = 0.92;
+  ctx.font = '400 46px "Pinyon Script", cursive';
+  ctx.fillText('Donde tu gente ilumina tu invierno', W / 2, 1568);
+
+  ctx.globalAlpha = 0.78;
+  ctx.font = '500 28px "Outfit", -apple-system, sans-serif';
+  const visibleUrl = shareUrl.replace(/^https?:\/\//, '');
+  ctx.fillText(visibleUrl.slice(0, 46), W / 2, 1636);
+  ctx.globalAlpha = 1;
+
+  return canvasToFile(story, `saveourdate-historia-${atmosphere}.png`);
+}
+
+export function downloadPosterFile(file: File) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
 export async function exportEditorialPoster(
   options: PosterExportOptions
 ): Promise<boolean> {

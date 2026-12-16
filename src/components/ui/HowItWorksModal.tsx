@@ -146,7 +146,7 @@ export function HowItWorksModal() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
           onClick={() => setHowItWorksOpen(false)}
-          className="fixed inset-0 z-40 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[5px] sm:items-center sm:p-4"
+          className="fixed inset-x-0 bottom-0 top-[calc(13.25rem+env(safe-area-inset-top))] z-40 flex items-end justify-center bg-black/45 p-0 backdrop-blur-[5px] sm:inset-0 sm:items-center sm:p-4"
         >
           <motion.div
             key="how-it-works-dialog"
@@ -158,7 +158,7 @@ export function HowItWorksModal() {
             exit={{ opacity: 0, scale: 0.97, y: 14 }}
             transition={{ type: 'spring', stiffness: 340, damping: 30 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:rounded-3xl ${panelClass}`}
+            className={`relative flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:max-h-[88dvh] sm:rounded-3xl ${panelClass}`}
           >
             {/* Mobile pull handle + Fixed Header */}
             <div

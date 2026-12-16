@@ -15,4 +15,7 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['@dimforge/rapier3d-compat'],
   },
+  build: {
+    target: ['es2020', 'safari15'],
+  },
 });

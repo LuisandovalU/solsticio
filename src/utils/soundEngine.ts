@@ -1,6 +1,38 @@
 import * as Tone from 'tone';
 import type { GiftArchetype } from '../types/solsticio';
 
+type AudioSessionNavigator = Navigator & {
+  audioSession?: { type: string };
+};
+
+/** iOS silences Web Audio while the ring switch is on silent, unless the session is playback. */
+const SILENT_WAV =
+  'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQEAAIA=';
+
+let silentUnlock: HTMLAudioElement | null = null;
+
+function prepareMobilePlayback() {
+  const session = (navigator as AudioSessionNavigator).audioSession;
+  if (session) {
+    try {
+      session.type = 'playback';
+    } catch {
+      // Safari can reject an unsupported session type; the silent element still helps.
+    }
+    return;
+  }
+
+  if (typeof Audio === 'undefined') return;
+  if (!silentUnlock) {
+    silentUnlock = new Audio(SILENT_WAV);
+    silentUnlock.loop = true;
+    silentUnlock.preload = 'auto';
+    silentUnlock.setAttribute('playsinline', 'true');
+    silentUnlock.volume = 0.01;
+  }
+  void silentUnlock.play().catch(() => undefined);
+}
+
 class StudioSoundEngine {
   private initialized = false;
   private initializing: Promise<void> | null = null;
@@ -34,7 +66,18 @@ class StudioSoundEngine {
   private readonly sparkleNotes = ['A5', 'B5', 'D6', 'E6', 'F#6', 'A6'];
 
   public async ensureReady(): Promise<boolean> {
-    if (this.initialized) return true;
+    prepareMobilePlayback();
+    if (this.initialized) {
+      const context = Tone.getContext();
+      if (context.state !== 'running') {
+        try {
+          await context.resume();
+        } catch {
+          return false;
+        }
+      }
+      return true;
+    }
     if (this.initializing) {
       await this.initializing;
       return this.initialized;
@@ -42,6 +85,7 @@ class StudioSoundEngine {
 
     this.initializing = (async () => {
       try {
+        prepareMobilePlayback();
         await Tone.start();
 
         this.masterGain = new Tone.Gain(this.isMuted ? 0 : 0.82).toDestination();
@@ -51,7 +95,14 @@ class StudioSoundEngine {
           preDelay: 0.03,
           wet: 0.46,
         });
-        await this.reverb.generate();
+        try {
+          await this.reverb.generate();
+          this.reverb.connect(this.masterGain);
+        } catch {
+          // iOS can fail the offline reverb render; keep the dry path so taps still sound.
+          this.reverb.dispose();
+          this.reverb = null;
+        }
 
         this.pingPong = new Tone.PingPongDelay({
           delayTime: '8n.',
@@ -59,8 +110,8 @@ class StudioSoundEngine {
           wet: 0.2,
         });
 
-        this.reverb.connect(this.masterGain);
-        this.pingPong.connect(this.reverb);
+        if (this.reverb) this.pingPong.connect(this.reverb);
+        else this.pingPong.connect(this.masterGain);
 
         // 1. Warm Celesta / Vibraphone FM PolySynth for openings, edition shifts & shakes
         this.celestaSynth = new Tone.PolySynth(Tone.FMSynth, {
@@ -97,7 +148,7 @@ class StudioSoundEngine {
           },
           volume: -13,
         });
-        this.boxThudSynth.connect(this.reverb);
+        this.boxThudSynth.connect(this.reverb ?? this.masterGain);
 
         // 3. Crystalline high-harmonic glass clink for Refractive Orbs
         this.glassClinkSynth = new Tone.PolySynth(Tone.FMSynth, {
@@ -128,7 +179,7 @@ class StudioSoundEngine {
           rolloff: -24,
           Q: 1.1,
         });
-        this.padFilter.connect(this.reverb);
+        this.padFilter.connect(this.reverb ?? this.masterGain);
 
         this.padSynth = new Tone.PolySynth(Tone.Synth, {
           oscillator: { type: 'fatsawtooth', count: 3, spread: 18 },

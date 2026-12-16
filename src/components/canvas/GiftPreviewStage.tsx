@@ -1,10 +1,30 @@
-import { Suspense, useRef, useState } from 'react';
+import { Component, Suspense, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { ContactShadows, Environment, Lightformer, OrbitControls } from '@react-three/drei';
 import { Sparkles } from 'lucide-react';
 import * as THREE from 'three';
 import { GIFT_ARCHETYPE_META, WAX_SEALS, type GiftLook } from '../../types/solsticio';
 import { GiftSculpture } from './GiftSculpture';
+import { createSafeWebGLRenderer, isConstrainedGpu } from '../../utils/webglRenderer';
+
+class PreviewCanvasBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full items-center justify-center px-4 text-center text-xs opacity-70">
+          La vista 3D de esta pieza no está disponible en este teléfono.
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function PreviewGift({ look, opened }: { look: GiftLook; opened: boolean }) {
   const spin = useRef<THREE.Group>(null);
@@ -83,11 +103,19 @@ export function GiftPreviewStage({
           compact ? 'h-32 sm:h-40 md:h-64' : 'h-44 sm:h-52 md:h-64'
         }`}
       >
+        <PreviewCanvasBoundary>
         <Canvas
-          shadows={{ type: THREE.PCFSoftShadowMap }}
-          dpr={[1, 1.5]}
+          shadows={isConstrainedGpu() ? false : { type: THREE.PCFSoftShadowMap }}
+          dpr={isConstrainedGpu() ? [1, 1.25] : [1, 1.5]}
           camera={{ position: [0.78, 0.48, 1.08], fov: 30, near: 0.1, far: 10 }}
-          gl={{ antialias: true, alpha: true }}
+          gl={(defaults) =>
+            createSafeWebGLRenderer({
+              ...defaults,
+              antialias: !isConstrainedGpu(),
+              alpha: true,
+              powerPreference: isConstrainedGpu() ? 'default' : 'high-performance',
+            })
+          }
           style={{ touchAction: 'none' }}
         >
           <color attach="background" args={[isLight ? '#efebe2' : '#0d111a']} />
@@ -155,6 +183,7 @@ export function GiftPreviewStage({
             maxPolarAngle={1.42}
           />
         </Canvas>
+        </PreviewCanvasBoundary>
 
         {/* Top-left live status badge (visible on mobile where bottom card is hidden to save space) */}
         <div

@@ -35,7 +35,8 @@ import { exportEditorialPoster } from '../../utils/posterExport';
 import { GoogleMark, UserAvatar } from './GoogleAuthButton';
 import { SolsticioLockup } from './SolsticioLockup';
 import { CREATOR_CREDITS, InstagramIcon } from './HowItWorksModal';
-import { buildTreeShareUrl, isTreeTimeLocked } from '../../utils/moderationUtils';
+import { isTreeTimeLocked } from '../../utils/moderationUtils';
+import { ShareStorySheet } from './ShareStorySheet';
 
 const ATMOSPHERES: AtmosphereMode[] = ['marfil', 'ocaso', 'solsticio'];
 const EDITIONS: TreeEdition[] = ['gres', 'cristal', 'obsidiana'];
@@ -85,6 +86,7 @@ export function StudioOverlay() {
   const [isShowerActive, setIsShowerActive] = useState(false);
   const [isCinemaMode, setIsCinemaMode] = useState(false);
   const [isMobileToolsOpen, setIsMobileToolsOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
   const lastShowerAtRef = useRef(0);
   const dockMagnetRef = useRef<HTMLDivElement>(null);
 
@@ -233,25 +235,9 @@ export function StudioOverlay() {
     }
   };
 
-  const handleShare = async () => {
-    const shareUrl = buildTreeShareUrl(activeTree.slug);
-    const shareText = timeLocked
-      ? `Deja un regalo en el árbol de ${activeTree.ownerName}. Las cartas se abren el 25 de diciembre.`
-      : `Deja un regalo en el árbol de ${activeTree.ownerName}.`;
-    try {
-      if (navigator.share) {
-        await navigator.share({ title: 'SaveOurDate', text: shareText, url: shareUrl });
-        return;
-      }
-      await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
-      toast.success('Enlace único copiado para WhatsApp', {
-        description: shareUrl,
-      });
-    } catch {
-      toast('Tu enlace único del árbol', {
-        description: shareUrl,
-      });
-    }
+  const handleShare = () => {
+    setIsMobileToolsOpen(false);
+    setIsShareOpen(true);
   };
 
   const handleCreateOwnTree = () => {
@@ -547,8 +533,8 @@ export function StudioOverlay() {
             <button
               type="button"
               onClick={handleShare}
-              title="Compartir enlace del árbol"
-              aria-label="Compartir enlace"
+              title="Compartir en historias"
+              aria-label="Compartir en historias"
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover}`}
             >
               <Share2 className="h-3.5 w-3.5" strokeWidth={1.7} />
@@ -888,6 +874,8 @@ export function StudioOverlay() {
           </div>
         </motion.div>
       </div>
+
+      <ShareStorySheet open={isShareOpen} onClose={() => setIsShareOpen(false)} />
     </>
   );
 }

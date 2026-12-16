@@ -35,10 +35,8 @@ import {
   slugifyTreeName,
 } from '../../utils/moderationUtils';
 import { soundEngine } from '../../utils/soundEngine';
-import {
-  exportEditorialPoster,
-  renderEditorialPosterFile,
-} from '../../utils/posterExport';
+import { renderStoryPosterFile } from '../../utils/posterExport';
+import { copyShareLink, shareStoryFile, storyShareHint } from '../../utils/storyShare';
 import { InstagramIcon } from './HowItWorksModal';
 
 const TOPPER_OPTIONS: ReadonlyArray<{
@@ -365,45 +363,26 @@ export function CreateTreeModal() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const count = useSolsticioStore.getState().gifts.length;
-                      try {
-                        await navigator.clipboard.writeText(finalShareUrl);
-                      } catch {
-                        // Ignore clipboard permission errors
-                      }
-                      const file = await renderEditorialPosterFile({
+                      const state = useSolsticioStore.getState();
+                      await copyShareLink(finalShareUrl);
+                      const file = await renderStoryPosterFile({
                         atmosphere,
                         edition,
-                        giftCount: count,
+                        giftCount: state.gifts.length,
+                        ownerName: state.activeTree.ownerName,
+                        shareUrl: finalShareUrl,
                       });
-                      const nav = navigator as Navigator & {
-                        canShare?: (data?: ShareData) => boolean;
-                      };
-                      if (file && nav.share && nav.canShare?.({ files: [file] })) {
-                        try {
-                          await nav.share({
-                            files: [file],
-                            title: 'SaveOurDate',
-                            text: `Déjame un regalo en mi árbol de invierno: ${finalShareUrl}`,
-                          });
-                          return;
-                        } catch {
-                          // User cancelled or share sheet rejected files -> fallback to download
-                        }
+                      if (!file) {
+                        toast.error('No se pudo preparar la historia');
+                        return;
                       }
-                      if (file) {
-                        const url = URL.createObjectURL(file);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        a.download = file.name;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        setTimeout(() => URL.revokeObjectURL(url), 1500);
-                      }
-                      toast.success('Enlace copiado y foto lista para Instagram', {
-                        description:
-                          'Abre Instagram Stories, sube la foto y pega el sticker de enlace.',
+                      const result = await shareStoryFile(
+                        file,
+                        `Déjame un regalo en mi árbol de invierno: ${finalShareUrl}`
+                      );
+                      if (result === 'cancelled') return;
+                      toast.success('Historia lista para Instagram', {
+                        description: storyShareHint('instagram'),
                       });
                     }}
                     className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] px-5 py-3 text-xs font-semibold tracking-wide text-white transition-opacity hover:opacity-95"
@@ -415,22 +394,32 @@ export function CreateTreeModal() {
                   <button
                     type="button"
                     onClick={async () => {
-                      const count = useSolsticioStore.getState().gifts.length;
-                      const ok = await exportEditorialPoster({
+                      const state = useSolsticioStore.getState();
+                      await copyShareLink(finalShareUrl);
+                      const file = await renderStoryPosterFile({
                         atmosphere,
                         edition,
-                        giftCount: count,
+                        giftCount: state.gifts.length,
+                        ownerName: state.activeTree.ownerName,
+                        shareUrl: finalShareUrl,
                       });
-                      if (ok) {
-                        toast.success('Foto lista para tu Estado de WhatsApp', {
-                          description: 'Súbela como imagen en tu Estado o Historia y pega tu enlace.',
-                        });
+                      if (!file) {
+                        toast.error('No se pudo preparar la historia');
+                        return;
                       }
+                      const result = await shareStoryFile(
+                        file,
+                        `Déjame un regalo en mi árbol de invierno: ${finalShareUrl}`
+                      );
+                      if (result === 'cancelled') return;
+                      toast.success('Historia lista para WhatsApp', {
+                        description: storyShareHint('whatsapp'),
+                      });
                     }}
                     className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-current/20 px-4 py-2.5 text-xs font-medium opacity-90 transition-opacity hover:opacity-100"
                   >
                     <Camera className="h-3.5 w-3.5" />
-                    <span>Descargar foto para Estado / Historia</span>
+                    <span>Historia de WhatsApp</span>
                   </button>
 
                   <button
