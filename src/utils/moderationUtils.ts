@@ -173,3 +173,28 @@ export function formatUnlockDateEditorial(unlockAt?: string | null): string {
     return '25 de diciembre';
   }
 }
+
+/**
+ * Builds the clean, unique shareable URL for a user's personal tree (`/t/<slug>`).
+ * Both `/t/<slug>` and `?tree=<slug>` are supported across local dev and AWS Amplify SPA routing.
+ */
+export function buildTreeShareUrl(slug: string, vipToken?: string): string {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const cleanSlug = encodeURIComponent(slug.trim());
+  const base = `${origin}/t/${cleanSlug}`;
+  return vipToken ? `${base}?vip=${encodeURIComponent(vipToken)}` : base;
+}
+
+/**
+ * Extracts the requested tree slug from either `/t/<slug>` path routing or `?tree=<slug>` query param.
+ */
+export function extractTreeSlugFromLocation(): string | null {
+  if (typeof window === 'undefined') return null;
+  const pathMatch = window.location.pathname.match(/^\/t\/([a-zA-Z0-9_-]{2,48})\/?$/);
+  if (pathMatch?.[1]) {
+    return decodeURIComponent(pathMatch[1]).trim().toLowerCase();
+  }
+  const params = new URLSearchParams(window.location.search);
+  const querySlug = params.get('tree')?.trim().toLowerCase();
+  return querySlug || null;
+}

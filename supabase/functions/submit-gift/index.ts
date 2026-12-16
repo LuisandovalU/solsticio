@@ -8,8 +8,12 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-const VALID_ARCHETYPES = new Set(['atelier', 'hatbox', 'orb']);
-const VALID_SEALS = new Set(['deseo', 'carino', 'gratitud', 'nostalgia']);
+const VALID_ARCHETYPES = new Set(['atelier', 'hatbox', 'orb', 'cofre', 'bombonera', 'prisma']);
+const VALID_SEALS = new Set(['deseo', 'carino', 'gratitud', 'nostalgia', 'alegria', 'paz', 'promesa', 'hogar']);
+const VALID_PATTERNS = new Set(['liso', 'raya', 'motas', 'damasco', 'constelacion']);
+const VALID_RIBBONS = new Set(['cruz', 'banda', 'diagonal']);
+const VALID_BOWS = new Set(['lazo', 'roseton', 'nudo', 'sin']);
+const VALID_CHARMS = new Set(['ninguno', 'estrella', 'campana', 'ramita']);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 // Invisible / zero-width / directional override characters
@@ -192,6 +196,10 @@ Deno.serve(async (req) => {
     const seal = String(body.seal ?? 'deseo');
     const boxColor = String(body.boxColor ?? '#efeae0');
     const ribbonColor = String(body.ribbonColor ?? '#d8b777');
+    const pattern = String(body.pattern ?? 'liso');
+    const ribbonStyle = String(body.ribbonStyle ?? 'cruz');
+    const bowStyle = String(body.bowStyle ?? 'lazo');
+    const charm = String(body.charm ?? 'ninguno');
     const secretAnswer = String(body.secretAnswer ?? '');
     const vipToken = String(body.vipToken ?? '').trim();
 
@@ -200,6 +208,14 @@ Deno.serve(async (req) => {
     }
     if (!VALID_ARCHETYPES.has(archetype) || !VALID_SEALS.has(seal)) {
       return jsonResponse({ error: 'Pieza o sello de lacre inválido.' }, 400);
+    }
+    if (
+      !VALID_PATTERNS.has(pattern) ||
+      !VALID_RIBBONS.has(ribbonStyle) ||
+      !VALID_BOWS.has(bowStyle) ||
+      !VALID_CHARMS.has(charm)
+    ) {
+      return jsonResponse({ error: 'Acabado de la pieza inválido.' }, 400);
     }
     if (!HEX_COLOR_RE.test(boxColor) || !HEX_COLOR_RE.test(ribbonColor)) {
       return jsonResponse({ error: 'Paleta de color inválida.' }, 400);
@@ -463,6 +479,10 @@ Deno.serve(async (req) => {
         ribbon_color: ribbonColor,
         archetype,
         seal,
+        pattern,
+        ribbon_style: ribbonStyle,
+        bow_style: bowStyle,
+        charm,
         status: finalStatus,
         ai_verified: aiVerified,
         spawn_x: spawnX,
@@ -470,7 +490,7 @@ Deno.serve(async (req) => {
         rotation_y: rotationY,
       })
       .select(
-        'id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, box_color, ribbon_color, archetype, seal, status, ai_verified, spawn_x, spawn_z, rotation_y, created_at'
+        'id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, box_color, ribbon_color, archetype, seal, pattern, ribbon_style, bow_style, charm, status, ai_verified, spawn_x, spawn_z, rotation_y, created_at'
       )
       .single();
 

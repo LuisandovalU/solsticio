@@ -1,130 +1,76 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { KeyRound, HelpCircle, LogOut, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, HelpCircle, KeyRound, LogOut, ShieldCheck, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { DEMO_GUEST_PROFILE, useSolsticioStore } from '../../store/useSolsticioStore';
 import {
-  GIFT_PAPER_PALETTE,
-  GIFT_RIBBON_PALETTE,
+  GIFT_ARCHETYPE_META,
   WAX_SEALS,
+  type BowStyle,
   type GiftArchetype,
+  type GiftCharm,
+  type GiftColorSwatch,
+  type GiftPattern,
+  type RibbonStyle,
   type WaxSealId,
 } from '../../types/solsticio';
+import { giftLookOf, randomGiftLook } from '../../utils/giftLook';
 import { soundEngine } from '../../utils/soundEngine';
 import { GoogleOneTapGate, UserAvatar } from './GoogleAuthButton';
+import { GiftPreviewStage } from '../canvas/GiftPreviewStage';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
-const ARCHETYPE_OPTIONS: Array<{
-  id: GiftArchetype;
-  title: string;
-  subtitle: string;
-}> = [
-  {
-    id: 'atelier',
-    title: 'Atelier',
-    subtitle: 'Caja cuadrada algodón',
-  },
-  {
-    id: 'hatbox',
-    title: 'Maison',
-    subtitle: 'Sombrerera cilíndrica',
-  },
-  {
-    id: 'orb',
-    title: 'Orbe',
-    subtitle: 'Esfera cristal óptico',
-  },
+const CURATED_ARCHETYPES: readonly GiftArchetype[] = ['atelier', 'hatbox', 'cofre', 'orb'];
+
+const CURATED_BODY_SWATCHES: readonly GiftColorSwatch[] = [
+  { id: 'marfil', name: 'Algodón Marfil', hex: '#efeae0' },
+  { id: 'champan', name: 'Lino Champán', hex: '#d9c7a4' },
+  { id: 'pino', name: 'Pino Noble', hex: '#2d4c3e' },
+  { id: 'carmesi', name: 'Rojo Laca', hex: '#7a2229' },
+  { id: 'terracota', name: 'Arcilla Cálida', hex: '#a5543e' },
+  { id: 'noche', name: 'Azul Noche', hex: '#243656' },
+  { id: 'hielo', name: 'Azul Hielo', hex: '#8ea4b5' },
+  { id: 'obsidiana', name: 'Obsidiana', hex: '#222428' },
 ];
 
-const SEAL_KEYS: WaxSealId[] = ['deseo', 'carino', 'gratitud', 'nostalgia'];
+const CURATED_RIBBON_SWATCHES: readonly GiftColorSwatch[] = [
+  { id: 'oro', name: 'Oro Champán', hex: '#d8b777' },
+  { id: 'seda', name: 'Seda Marfil', hex: '#f4efe4' },
+  { id: 'rojo', name: 'Carmesí Satén', hex: '#99262c' },
+  { id: 'bosque', name: 'Verde Bosque', hex: '#254235' },
+  { id: 'plata', name: 'Plata Fría', hex: '#cfd3da' },
+  { id: 'cobre', name: 'Cobre Bruñido', hex: '#b86f49' },
+];
 
-function ArchetypeGlyph({
-  type,
-  bodyColor,
-  accentColor,
-}: {
-  type: GiftArchetype;
-  bodyColor: string;
-  accentColor: string;
-}) {
-  if (type === 'atelier') {
-    return (
-      <svg viewBox="0 0 44 44" className="h-9 w-9" fill="none">
-        <rect
-          x="9"
-          y="15"
-          width="26"
-          height="21"
-          rx="1.5"
-          fill={bodyColor}
-          stroke="currentColor"
-          strokeOpacity="0.22"
-        />
-        <rect
-          x="7.5"
-          y="12"
-          width="29"
-          height="5"
-          rx="1"
-          fill={bodyColor}
-          stroke="currentColor"
-          strokeOpacity="0.28"
-        />
-        <rect x="20.2" y="12" width="3.6" height="24" fill={accentColor} />
-        <path
-          d="M22 12C19 7.5 14.5 8.5 16 11.5C17 13 22 12 22 12ZM22 12C25 7.5 29.5 8.5 28 11.5C27 13 22 12 22 12Z"
-          stroke={accentColor}
-          strokeWidth="2.1"
-        />
-      </svg>
-    );
-  }
+const CURATED_PATTERNS: ReadonlyArray<{ id: GiftPattern; label: string }> = [
+  { id: 'liso', label: 'Liso' },
+  { id: 'raya', label: 'Raya fina' },
+  { id: 'constelacion', label: 'Estrellas' },
+];
 
-  if (type === 'hatbox') {
-    return (
-      <svg viewBox="0 0 44 44" className="h-9 w-9" fill="none">
-        <rect
-          x="10"
-          y="15"
-          width="24"
-          height="21"
-          rx="4"
-          fill={bodyColor}
-          stroke="currentColor"
-          strokeOpacity="0.24"
-        />
-        <rect x="10" y="23.5" width="24" height="4" fill={accentColor} />
-        <rect
-          x="8.5"
-          y="12"
-          width="27"
-          height="4.8"
-          rx="2.4"
-          fill={bodyColor}
-          stroke="currentColor"
-          strokeOpacity="0.3"
-        />
-        <circle cx="22" cy="10.5" r="2.3" fill={accentColor} />
-      </svg>
-    );
-  }
+type RibbonPresetId = 'clasico' | 'gala' | 'minimal';
 
-  return (
-    <svg viewBox="0 0 44 44" className="h-9 w-9" fill="none">
-      <circle
-        cx="22"
-        cy="24"
-        r="12.5"
-        fill={bodyColor}
-        fillOpacity="0.35"
-        stroke={accentColor}
-        strokeWidth="1.4"
-      />
-      <rect x="18.5" y="9" width="7" height="3.2" rx="1" fill={accentColor} />
-      <path d="M22 17.5L25.8 24L22 30.5L18.2 24L22 17.5Z" fill={accentColor} />
-    </svg>
-  );
-}
+const RIBBON_PRESETS: ReadonlyArray<{
+  id: RibbonPresetId;
+  label: string;
+  ribbonStyle: RibbonStyle;
+  bowStyle: BowStyle;
+  charm: GiftCharm;
+}> = [
+  { id: 'clasico', label: 'Lazo clásico', ribbonStyle: 'cruz', bowStyle: 'lazo', charm: 'ninguno' },
+  { id: 'gala', label: 'Rosetón gala', ribbonStyle: 'cruz', bowStyle: 'roseton', charm: 'estrella' },
+  { id: 'minimal', label: 'Banda sutil', ribbonStyle: 'banda', bowStyle: 'nudo', charm: 'ninguno' },
+];
+
+const CURATED_SEALS: readonly WaxSealId[] = ['deseo', 'carino', 'gratitud', 'nostalgia'];
+
+type MobileStudioTab = 'pieza' | 'cinta' | 'carta';
+
+const MOBILE_TABS: ReadonlyArray<{ id: MobileStudioTab; label: string }> = [
+  { id: 'pieza', label: '1 · Pieza y color' },
+  { id: 'cinta', label: '2 · Cinta y sello' },
+  { id: 'carta', label: '3 · Dedicatoria' },
+];
 
 export function LeaveGiftModal() {
   const isOpen = useSolsticioStore((s) => s.isLeaveGiftOpen);
@@ -141,14 +87,63 @@ export function LeaveGiftModal() {
   const [archetype, setArchetype] = useState<GiftArchetype>('atelier');
   const [message, setMessage] = useState('');
   const [seal, setSeal] = useState<WaxSealId>('deseo');
-  const [bodyColor, setBodyColor] = useState(GIFT_PAPER_PALETTE[0].hex);
-  const [accentColor, setAccentColor] = useState(GIFT_RIBBON_PALETTE[0].hex);
+  const [bodyColor, setBodyColor] = useState(CURATED_BODY_SWATCHES[0].hex);
+  const [accentColor, setAccentColor] = useState(CURATED_RIBBON_SWATCHES[2].hex);
+  const [pattern, setPattern] = useState<GiftPattern>('liso');
+  const [ribbonStyle, setRibbonStyle] = useState<RibbonStyle>('cruz');
+  const [bowStyle, setBowStyle] = useState<BowStyle>('lazo');
+  const [charm, setCharm] = useState<GiftCharm>('ninguno');
   const [secretAnswer, setSecretAnswer] = useState('');
   const [manualVipInput, setManualVipInput] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Mobile studio step state: keeps the 3D preview pinned above while switching categories with zero scrolling
+  const [mobileTab, setMobileTab] = useState<MobileStudioTab>('pieza');
+  const [isTypingMobile, setIsTypingMobile] = useState(false);
+  const messageInputRef = useRef<HTMLTextAreaElement>(null);
+
   const isLight = atmosphere === 'marfil';
   const isOwner = Boolean(authUser && authUser.id === activeTree.ownerId);
+  const isOrb = archetype === 'orb';
+
+  const activePreset: RibbonPresetId = useMemo(() => {
+    if (bowStyle === 'roseton') return 'gala';
+    if (ribbonStyle === 'banda' && bowStyle === 'nudo') return 'minimal';
+    return 'clasico';
+  }, [ribbonStyle, bowStyle]);
+
+  const applyPreset = (presetId: RibbonPresetId) => {
+    const found = RIBBON_PRESETS.find((p) => p.id === presetId) ?? RIBBON_PRESETS[0];
+    setRibbonStyle(found.ribbonStyle);
+    setBowStyle(found.bowStyle);
+    setCharm(found.charm);
+  };
+
+  const handleSelectArchetype = (next: GiftArchetype) => {
+    setArchetype(next);
+    if (next === 'orb') {
+      setPattern('liso');
+      setCharm('ninguno');
+    } else if (bowStyle === 'sin') {
+      setBowStyle('lazo');
+      setRibbonStyle('cruz');
+    }
+  };
+
+  const look = useMemo(
+    () =>
+      giftLookOf({
+        archetype,
+        seal,
+        bodyColor,
+        accentColor,
+        pattern,
+        ribbonStyle,
+        bowStyle,
+        charm,
+      }),
+    [archetype, seal, bodyColor, accentColor, pattern, ribbonStyle, bowStyle, charm]
+  );
 
   const extractVipToken = (raw: string): string => {
     const trimmed = raw.trim();
@@ -164,9 +159,54 @@ export function LeaveGiftModal() {
     return trimmed;
   };
 
+  const applySurprise = () => {
+    const next = randomGiftLook();
+    setArchetype(next.archetype);
+    setSeal(next.seal);
+    setBodyColor(next.bodyColor);
+    setAccentColor(next.accentColor);
+    setPattern(next.pattern);
+    setRibbonStyle(next.ribbonStyle);
+    setBowStyle(next.bowStyle);
+    setCharm(next.charm);
+  };
+
+  const goToDedicationTab = () => {
+    setMobileTab('carta');
+    window.setTimeout(() => {
+      messageInputRef.current?.focus();
+    }, 60);
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (isSubmitting) return;
+
+    if (!message.trim()) {
+      setMobileTab('carta');
+      toast('Escribe tu dedicatoria', {
+        description: 'Añade un deseo o mensaje breve antes de dejar tu regalo en el árbol.',
+      });
+      window.setTimeout(() => messageInputRef.current?.focus(), 60);
+      return;
+    }
+
+    if (!isOwner && activeTree.privacyMode === 'secret_question' && !secretAnswer.trim()) {
+      setMobileTab('carta');
+      toast.error('Responde la pregunta secreta del anfitrión para continuar.');
+      return;
+    }
+
+    if (
+      !isOwner &&
+      activeTree.privacyMode === 'vip_invite' &&
+      !urlVipToken &&
+      !extractVipToken(manualVipInput)
+    ) {
+      setMobileTab('carta');
+      toast.error('Ingresa tu código o enlace de invitación VIP.');
+      return;
+    }
 
     setIsSubmitting(true);
     const res = await submitGift({
@@ -175,6 +215,10 @@ export function LeaveGiftModal() {
       seal,
       bodyColor,
       accentColor,
+      pattern,
+      ribbonStyle,
+      bowStyle,
+      charm,
       secretAnswer,
       vipToken: urlVipToken || extractVipToken(manualVipInput),
     });
@@ -188,28 +232,43 @@ export function LeaveGiftModal() {
     setMessage('');
     setSecretAnswer('');
     setManualVipInput('');
+    setMobileTab('pieza');
 
     if (res.status === 'pending') {
       void soundEngine.playAtmosphereShift();
-      toast.success(`Ofrenda enviada a la bandeja de ${activeTree.ownerName}`, {
-        description:
-          '✓ Verificada libre de ofensas por IA. Caerá en el árbol en cuanto el anfitrión la apruebe.',
+      toast.success(`Regalo enviado a ${activeTree.ownerName}`, {
+        description: 'Caerá bajo el árbol en cuanto el anfitrión lo apruebe.',
       });
     } else {
       void soundEngine.playGiftDropRelease();
       toast.success(`Regalo de ${authUser?.name ?? 'Invitado'} depositado`, {
-        description: 'Haz clic sobre cualquier pieza del pedestal para abrir su tarjeta.',
+        description: 'Toca cualquier regalo bajo el árbol para abrir su tarjeta.',
       });
     }
   };
 
   const panelClass = isLight
-    ? 'bg-[#f8f6f0]/95 text-[#191917] border-[#191917]/12 shadow-[0_24px_70px_rgba(20,19,16,0.18)]'
-    : 'bg-[#121620]/92 text-[#f3efe7] border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.62)]';
+    ? 'bg-[#f8f6f0]/97 text-[#191917] border-[#191917]/12 shadow-[0_24px_70px_rgba(20,19,16,0.18)]'
+    : 'bg-[#121620]/96 text-[#f3efe7] border-white/12 shadow-[0_28px_80px_rgba(0,0,0,0.65)]';
 
   const inputClass = isLight
-    ? 'bg-white/80 border-[#191917]/14 text-[#191917] placeholder:text-[#8a867e] focus:border-[#191917]/45'
+    ? 'bg-white/85 border-[#191917]/14 text-[#191917] placeholder:text-[#8a867e] focus:border-[#191917]/45'
     : 'bg-white/[0.04] border-white/14 text-[#f3efe7] placeholder:text-white/35 focus:border-[#e8d3a6]/65';
+
+  const chip = (active: boolean) =>
+    `cursor-pointer rounded-full border px-3 py-1 text-[11px] font-medium transition-all ${
+      active
+        ? isLight
+          ? 'border-[#191917] bg-[#191917] text-[#f7f5ef]'
+          : 'border-[#e8d3a6] bg-[#e8d3a6] text-[#141519]'
+        : isLight
+          ? 'border-[#191917]/14 opacity-75 hover:opacity-100'
+          : 'border-white/12 opacity-75 hover:opacity-100'
+    }`;
+
+  const primaryBtnClass = isLight
+    ? 'bg-[#191917] text-[#f8f6f0]'
+    : 'bg-[#e8d3a6] text-[#141519]';
 
   return (
     <AnimatePresence>
@@ -221,325 +280,472 @@ export function LeaveGiftModal() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
           onClick={() => setLeaveGiftOpen(false)}
-          className="fixed inset-0 z-40 flex items-center justify-center bg-black/35 p-4 backdrop-blur-[4px]"
+          className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-0 backdrop-blur-[6px] sm:items-center sm:p-4"
         >
           <motion.div
             key="leave-gift-dialog"
             role="dialog"
             aria-modal="true"
             aria-labelledby="leave-gift-title"
-            initial={{ opacity: 0, scale: 0.94, y: 20 }}
+            initial={{ opacity: 0, scale: 0.96, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 14 }}
+            exit={{ opacity: 0, scale: 0.97, y: 14 }}
             transition={{ type: 'spring', stiffness: 330, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className={`editorial-scroll relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border p-6 backdrop-blur-2xl sm:p-8 ${panelClass}`}
+            className={`relative flex max-h-[92dvh] w-full max-w-4xl flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl sm:rounded-3xl ${panelClass}`}
           >
-            <button
-              type="button"
-              onClick={() => setLeaveGiftOpen(false)}
-              aria-label="Cerrar ventana"
-              className="absolute top-5 right-5 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100"
+            {/* Compact Fixed Header with integrated user chip (saves ~60px vertical space on mobile) */}
+            <div
+              className={`flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3 sm:px-6 sm:py-3.5 ${
+                isLight ? 'border-[#191917]/8' : 'border-white/8'
+              }`}
             >
-              <X className="h-4 w-4" />
-            </button>
-
-            <span className="micro-label opacity-60">
-              Árbol de {activeTree.ownerName}
-            </span>
-            <h2
-              id="leave-gift-title"
-              className="font-serif-editorial mt-1 text-3xl leading-tight sm:text-4xl"
-            >
-              Dejar un regalo bajo el árbol
-            </h2>
-            <p className="mt-1 text-xs opacity-65">
-              Identidad real verificada y escudo IA activo contra spam o mensajes hostiles.
-            </p>
-
-            {/* 1-TAP GOOGLE AUTH GATE (ZERO ANONYMOUS SENDERS) */}
-            {!authUser ? (
-              <div className="mt-6">
-                <GoogleOneTapGate
-                  isLight={isLight}
-                  onSignIn={(role) => void signInWithGoogle(role)}
-                />
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-                {/* Verified Google Identity Card */}
-                <div
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 ${
-                    isLight
-                      ? 'border-[#191917]/12 bg-white/65'
-                      : 'border-white/12 bg-white/[0.03]'
-                  }`}
+              <div className="min-w-0">
+                <h2
+                  id="leave-gift-title"
+                  className="font-serif-editorial truncate text-xl leading-tight sm:text-2xl"
                 >
-                  <div className="flex items-center gap-2.5">
+                  Dejar un regalo
+                </h2>
+                <p className="truncate text-[10.5px] opacity-55">
+                  Árbol de {activeTree.ownerName}
+                </p>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {authUser && (
+                  <div
+                    className={`flex items-center gap-1.5 rounded-full border py-1 pr-1.5 pl-1.5 ${
+                      isLight
+                        ? 'border-[#191917]/10 bg-white/65'
+                        : 'border-white/10 bg-white/[0.04]'
+                    }`}
+                  >
                     <UserAvatar
                       name={authUser.name}
                       avatarUrl={authUser.avatarUrl}
-                      sizeClass="h-8 w-8 text-xs"
+                      sizeClass="h-5 w-5 text-[9.5px]"
                     />
-                    <div>
-                      <p className="text-xs font-semibold">{authUser.name}</p>
-                      <p className="text-[10px] opacity-55">
-                        Google verificado · {authUser.emailMasked}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
+                    <span className="max-w-20 truncate text-[11px] font-medium sm:max-w-28">
+                      {authUser.name.split(' ')[0]}
+                    </span>
                     {!isSupabaseConfigured && (
                       <button
                         type="button"
                         onClick={() =>
                           switchDemoIdentity(
-                            authUser?.id === DEMO_GUEST_PROFILE.id ? 'owner' : 'guest'
+                            authUser.id === DEMO_GUEST_PROFILE.id ? 'owner' : 'guest'
                           )
                         }
-                        className="cursor-pointer rounded-full border border-current/15 px-2.5 py-1 text-[10px] font-medium opacity-75 hover:opacity-100"
+                        className="cursor-pointer rounded-full border border-current/15 px-2 py-0.5 text-[9.5px] font-medium opacity-75 hover:opacity-100"
                       >
-                        {authUser?.id === DEMO_GUEST_PROFILE.id
-                          ? 'Volver a Anfitrión'
-                          : 'Probar como Amigo'}
+                        {authUser.id === DEMO_GUEST_PROFILE.id ? 'Anfitrión' : 'Amigo'}
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => void signOut()}
                       title="Cerrar sesión"
-                      className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-full opacity-55 hover:opacity-100"
+                      className="flex h-5 w-5 cursor-pointer items-center justify-center rounded-full opacity-50 hover:opacity-100"
                     >
-                      <LogOut className="h-3.5 w-3.5" />
+                      <LogOut className="h-3 w-3" />
                     </button>
                   </div>
-                </div>
+                )}
 
-                {/* Privacy Gate 1: Secret Question */}
-                {!isOwner && activeTree.privacyMode === 'secret_question' && (
-                  <div className="rounded-2xl border border-[#d8b777]/35 bg-[#d8b777]/10 p-3.5">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold">
-                      <HelpCircle className="h-3.5 w-3.5" />
-                      <span>Pregunta secreta de {activeTree.ownerName}</span>
-                    </div>
-                    <p className="mt-1 text-xs opacity-85">
-                      {activeTree.secretQuestion ?? 'Responde la contraseña entre amigos'}
-                    </p>
-                    <input
-                      type="text"
-                      required
-                      maxLength={80}
-                      value={secretAnswer}
-                      onChange={(e) => setSecretAnswer(e.target.value)}
-                      placeholder="Tu respuesta (sin importar mayúsculas o acentos)"
-                      className={`mt-2 w-full rounded-xl border px-3 py-2 text-xs outline-none ${inputClass}`}
+                <button
+                  type="button"
+                  onClick={() => setLeaveGiftOpen(false)}
+                  aria-label="Cerrar ventana"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-full opacity-60 transition-opacity hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+
+            {!authUser ? (
+              <div className="editorial-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-7">
+                <GoogleOneTapGate
+                  isLight={isLight}
+                  onSignIn={(role) => void signInWithGoogle(role)}
+                />
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+                {/* Split Studio Viewport:
+                    - Mobile (< md): Top Pinned 3D Stage (NEVER scrolls away) + 3 instant tabs below.
+                    - Desktop (>= md): Left Pinned 3D Stage (NEVER scrolls away) + Right independent controls column. */}
+                <div className="flex min-h-0 flex-1 flex-col md:grid md:grid-cols-[minmax(270px,0.92fr)_1.08fr]">
+                  {/* PINNED LIVE 3D PREVIEW STAGE (Outside scroll container on ALL devices!) */}
+                  <div className="shrink-0 px-4 pt-3 md:flex md:flex-col md:justify-center md:py-5 md:pr-2 md:pl-6">
+                    <GiftPreviewStage
+                      look={look}
+                      message={message}
+                      isLight={isLight}
+                      compact={isTypingMobile}
+                      onSurprise={applySurprise}
                     />
                   </div>
-                )}
 
-                {/* Privacy Gate 2: Single-Use VIP WhatsApp Invite */}
-                {!isOwner && activeTree.privacyMode === 'vip_invite' && (
-                  <div className="rounded-2xl border border-[#d8b777]/35 bg-[#d8b777]/10 p-3.5">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold">
-                      <KeyRound className="h-3.5 w-3.5" />
-                      <span>
-                        {urlVipToken
-                          ? '✦ Pase VIP de un solo uso activado'
-                          : 'Árbol protegido con invitación VIP'}
-                      </span>
+                  {/* RIGHT / BOTTOM CONTROLS AREA */}
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    {/* Mobile & Narrow-Pane Segmented Studio Bar (< md) */}
+                    <div className="shrink-0 px-4 pt-2.5 pb-1 md:hidden">
+                      <div
+                        role="tablist"
+                        aria-label="Pasos de personalización"
+                        className={`grid grid-cols-3 rounded-full border p-0.5 ${
+                          isLight
+                            ? 'border-[#191917]/10 bg-[#191917]/[0.04]'
+                            : 'border-white/10 bg-white/[0.04]'
+                        }`}
+                      >
+                        {MOBILE_TABS.map((tab) => {
+                          const active = mobileTab === tab.id;
+                          const hasMessageDot = tab.id === 'carta' && message.trim().length > 0;
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setMobileTab(tab.id)}
+                              className={`relative cursor-pointer rounded-full px-2 py-1.5 text-[11px] font-medium transition-colors ${
+                                active ? '' : 'opacity-65 hover:opacity-100'
+                              }`}
+                            >
+                              {active && (
+                                <motion.span
+                                  layoutId="mobile-gift-studio-tab"
+                                  transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                                  className={`absolute inset-0 rounded-full ${primaryBtnClass}`}
+                                />
+                              )}
+                              <span
+                                className={`relative z-10 inline-flex items-center justify-center gap-1 ${
+                                  active
+                                    ? isLight
+                                      ? 'text-[#f8f6f0]'
+                                      : 'text-[#141519]'
+                                    : ''
+                                }`}
+                              >
+                                <span>{tab.label}</span>
+                                {hasMessageDot && (
+                                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
                     </div>
-                    {!urlVipToken && (
-                      <input
-                        type="text"
-                        required
-                        value={manualVipInput}
-                        onChange={(e) => setManualVipInput(e.target.value)}
-                        placeholder="Pega aquí tu código o enlace VIP de WhatsApp"
-                        className={`mt-2 w-full rounded-xl border px-3 py-2 text-xs outline-none ${inputClass}`}
-                      />
+
+                    {/* Controls Tray (Zero scroll needed per tab on mobile; independent right-only scroll on desktop) */}
+                    <div className="editorial-scroll flex-1 overflow-y-auto px-4 py-2.5 md:space-y-4 md:px-6 md:py-5">
+                      {/* TAB 1 (Mobile) / SECTION 1 (Desktop): FORMA + COLOR DE CAJA */}
+                      <div
+                        className={`${
+                          mobileTab === 'pieza' ? 'space-y-3' : 'hidden'
+                        } md:block md:space-y-3.5`}
+                      >
+                        <fieldset>
+                          <legend className="micro-label mb-1.5 opacity-60">Forma</legend>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {CURATED_ARCHETYPES.map((id) => {
+                              const meta = GIFT_ARCHETYPE_META[id];
+                              const selected = archetype === id;
+                              return (
+                                <button
+                                  key={id}
+                                  type="button"
+                                  onClick={() => handleSelectArchetype(id)}
+                                  className={`cursor-pointer rounded-xl border px-2 py-2 text-center transition-all ${
+                                    selected
+                                      ? isLight
+                                        ? 'border-[#191917] bg-[#191917]/[0.06]'
+                                        : 'border-[#e8d3a6] bg-[#e8d3a6]/14'
+                                      : isLight
+                                        ? 'border-[#191917]/12 opacity-80 hover:opacity-100'
+                                        : 'border-white/10 opacity-80 hover:opacity-100'
+                                  }`}
+                                >
+                                  <span className="font-serif-editorial block text-base leading-none">
+                                    {meta.title}
+                                  </span>
+                                  <span className="mt-1 block truncate text-[9.5px] opacity-55">
+                                    {meta.subtitle}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </fieldset>
+
+                        <fieldset>
+                          <legend className="micro-label mb-1.5 opacity-60">
+                            {isOrb ? 'Tinte del cristal' : 'Color y acabado'}
+                          </legend>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {CURATED_BODY_SWATCHES.map((swatch) => (
+                              <button
+                                key={swatch.id}
+                                type="button"
+                                title={swatch.name}
+                                aria-label={swatch.name}
+                                aria-pressed={bodyColor === swatch.hex}
+                                onClick={() => setBodyColor(swatch.hex)}
+                                style={{ backgroundColor: swatch.hex }}
+                                className={`h-7 w-7 cursor-pointer rounded-full border transition-transform md:h-6 md:w-6 ${
+                                  bodyColor === swatch.hex
+                                    ? 'scale-110 border-current ring-2 ring-current/35'
+                                    : 'border-black/25 hover:scale-105'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          {!isOrb && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {CURATED_PATTERNS.map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  onClick={() => setPattern(p.id)}
+                                  className={chip(pattern === p.id)}
+                                >
+                                  {p.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </fieldset>
+                      </div>
+
+                      {/* TAB 2 (Mobile) / SECTION 2 (Desktop): CINTA, MOÑO Y SELLO */}
+                      <div
+                        className={`${
+                          mobileTab === 'cinta' ? 'space-y-3' : 'hidden'
+                        } md:block md:space-y-3.5`}
+                      >
+                        <fieldset>
+                          <legend className="micro-label mb-1.5 opacity-60">
+                            {isOrb ? 'Corona metálica' : 'Cinta y moño'}
+                          </legend>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {CURATED_RIBBON_SWATCHES.map((swatch) => (
+                              <button
+                                key={swatch.id}
+                                type="button"
+                                title={swatch.name}
+                                aria-label={swatch.name}
+                                aria-pressed={accentColor === swatch.hex}
+                                onClick={() => setAccentColor(swatch.hex)}
+                                style={{ backgroundColor: swatch.hex }}
+                                className={`h-7 w-7 cursor-pointer rounded-full border transition-transform md:h-6 md:w-6 ${
+                                  accentColor === swatch.hex
+                                    ? 'scale-110 border-current ring-2 ring-current/35'
+                                    : 'border-black/25 hover:scale-105'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          {!isOrb && (
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {RIBBON_PRESETS.map((preset) => (
+                                <button
+                                  key={preset.id}
+                                  type="button"
+                                  onClick={() => applyPreset(preset.id)}
+                                  className={chip(activePreset === preset.id)}
+                                >
+                                  {preset.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </fieldset>
+
+                        <fieldset>
+                          <legend className="micro-label mb-1.5 opacity-60">Sello de lacre</legend>
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {CURATED_SEALS.map((key) => {
+                              const s = WAX_SEALS[key];
+                              return (
+                                <button
+                                  key={key}
+                                  type="button"
+                                  onClick={() => setSeal(key)}
+                                  className={`${chip(seal === key)} whitespace-nowrap !px-2`}
+                                >
+                                  {s.symbol} {s.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </fieldset>
+                      </div>
+
+                      {/* TAB 3 (Mobile) / SECTION 3 (Desktop): DEDICATORIA Y ACCESO */}
+                      <div
+                        className={`${
+                          mobileTab === 'carta' ? 'space-y-3' : 'hidden'
+                        } md:block md:space-y-3`}
+                      >
+                        {!isOwner && activeTree.privacyMode === 'secret_question' && (
+                          <div className="rounded-2xl border border-[#d8b777]/35 bg-[#d8b777]/10 p-3">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold">
+                              <HelpCircle className="h-3.5 w-3.5" />
+                              <span>
+                                {activeTree.secretQuestion ?? 'Pregunta secreta del anfitrión'}
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              maxLength={80}
+                              value={secretAnswer}
+                              onChange={(e) => setSecretAnswer(e.target.value)}
+                              placeholder="Escribe la respuesta"
+                              className={`mt-2 w-full rounded-xl border px-3 py-1.5 text-xs outline-none ${inputClass}`}
+                            />
+                          </div>
+                        )}
+
+                        {!isOwner && activeTree.privacyMode === 'vip_invite' && (
+                          <div className="rounded-2xl border border-[#d8b777]/35 bg-[#d8b777]/10 p-3">
+                            <div className="flex items-center gap-1.5 text-xs font-semibold">
+                              <KeyRound className="h-3.5 w-3.5" />
+                              <span>
+                                {urlVipToken
+                                  ? 'Invitación VIP activa'
+                                  : 'Código de invitación VIP'}
+                              </span>
+                            </div>
+                            {!urlVipToken && (
+                              <input
+                                type="text"
+                                value={manualVipInput}
+                                onChange={(e) => setManualVipInput(e.target.value)}
+                                placeholder="Pega tu enlace o código VIP"
+                                className={`mt-2 w-full rounded-xl border px-3 py-1.5 text-xs outline-none ${inputClass}`}
+                              />
+                            )}
+                          </div>
+                        )}
+
+                        <div>
+                          <div className="mb-1 flex items-center justify-between">
+                            <label htmlFor="gift-message" className="micro-label opacity-60">
+                              Dedicatoria
+                            </label>
+                            <span className="text-[11px] tabular-nums opacity-50">
+                              {message.length} / 220
+                            </span>
+                          </div>
+                          <textarea
+                            ref={messageInputRef}
+                            id="gift-message"
+                            rows={3}
+                            maxLength={220}
+                            value={message}
+                            onFocus={() => setIsTypingMobile(true)}
+                            onBlur={() => setIsTypingMobile(false)}
+                            onChange={(e) => setMessage(e.target.value)}
+                            placeholder="Escribe un deseo o mensaje especial..."
+                            className={`font-serif-editorial w-full resize-none rounded-xl border px-3.5 py-2 text-lg leading-snug outline-none ${inputClass}`}
+                          />
+                          <div className="mt-1 flex items-center gap-1.5 text-[10.5px] opacity-50">
+                            <ShieldCheck className="h-3 w-3 shrink-0" />
+                            <span>Tu carta queda sellada en el regalo bajo el árbol.</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Dedicated Non-Overlapping Footer:
+                    - Mobile (< md): contextual Next/Back step flow while keeping direct tab taps free.
+                    - Desktop (>= md): direct Cancel + Submit actions. */}
+                <div
+                  className={`shrink-0 border-t px-4 py-3 sm:px-6 ${
+                    isLight
+                      ? 'border-[#191917]/10 bg-[#f8f6f0]'
+                      : 'border-white/10 bg-[#121620]'
+                  }`}
+                >
+                  {/* Mobile Footer (< md) */}
+                  <div className="flex items-center justify-between gap-2 md:hidden">
+                    {mobileTab === 'pieza' ? (
+                      <button
+                        type="button"
+                        onClick={() => setLeaveGiftOpen(false)}
+                        className="cursor-pointer rounded-full px-3.5 py-2 text-xs font-medium opacity-70 hover:opacity-100"
+                      >
+                        Cancelar
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMobileTab(mobileTab === 'carta' ? 'cinta' : 'pieza')
+                        }
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-full px-3.5 py-2 text-xs font-medium opacity-75 hover:opacity-100"
+                      >
+                        <ArrowLeft className="h-3.5 w-3.5" />
+                        <span>{mobileTab === 'carta' ? 'Cinta y sello' : 'Pieza'}</span>
+                      </button>
+                    )}
+
+                    {mobileTab === 'pieza' && !message.trim() ? (
+                      <button
+                        type="button"
+                        onClick={() => setMobileTab('cinta')}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide ${primaryBtnClass}`}
+                      >
+                        <span>Siguiente: Cinta</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : mobileTab === 'cinta' && !message.trim() ? (
+                      <button
+                        type="button"
+                        onClick={goToDedicationTab}
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide ${primaryBtnClass}`}
+                      >
+                        <span>Escribir dedicatoria</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <motion.button
+                        type="submit"
+                        disabled={isSubmitting}
+                        whileTap={{ scale: 0.97 }}
+                        className={`cursor-pointer rounded-full px-5 py-2.5 text-xs font-semibold tracking-wide disabled:opacity-45 ${primaryBtnClass}`}
+                      >
+                        {isSubmitting ? 'Enviando…' : 'Dejar regalo en el árbol'}
+                      </motion.button>
                     )}
                   </div>
-                )}
 
-                {/* 1. 3D Piece Archetype Selector */}
-                <div>
-                  <label className="micro-label mb-2 block opacity-70">
-                    1 · Pieza Escultórica
-                  </label>
-                  <div className="grid grid-cols-3 gap-2.5">
-                    {ARCHETYPE_OPTIONS.map((opt) => {
-                      const selected = archetype === opt.id;
-                      return (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => setArchetype(opt.id)}
-                          className={`flex cursor-pointer flex-col items-center rounded-2xl border p-3 text-center transition-all ${
-                            selected
-                              ? isLight
-                                ? 'border-[#191917] bg-[#191917]/[0.05]'
-                                : 'border-[#e8d3a6] bg-[#e8d3a6]/12'
-                              : isLight
-                                ? 'border-[#191917]/12 hover:border-[#191917]/30'
-                                : 'border-white/10 hover:border-white/25'
-                          }`}
-                        >
-                          <ArchetypeGlyph
-                            type={opt.id}
-                            bodyColor={bodyColor}
-                            accentColor={accentColor}
-                          />
-                          <span className="font-serif-editorial mt-1.5 text-lg leading-none">
-                            {opt.title}
-                          </span>
-                          <span className="mt-1 text-[10px] leading-tight opacity-60">
-                            {opt.subtitle}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  {/* Desktop Footer (>= md) */}
+                  <div className="hidden items-center justify-end gap-2.5 md:flex">
+                    <button
+                      type="button"
+                      onClick={() => setLeaveGiftOpen(false)}
+                      className="cursor-pointer rounded-full px-4 py-2 text-xs font-medium opacity-70 hover:opacity-100"
+                    >
+                      Cancelar
+                    </button>
+                    <motion.button
+                      type="submit"
+                      disabled={isSubmitting}
+                      whileHover={{ scale: 1.015 }}
+                      whileTap={{ scale: 0.97 }}
+                      className={`cursor-pointer rounded-full px-6 py-2.5 text-sm font-semibold tracking-wide disabled:opacity-45 ${primaryBtnClass}`}
+                    >
+                      {isSubmitting ? 'Enviando…' : 'Dejar regalo en el árbol'}
+                    </motion.button>
                   </div>
-                </div>
-
-                {/* 2. Wax Seal Selector */}
-                <div>
-                  <label className="micro-label mb-2 block opacity-70">
-                    2 · Sello de Lacre
-                  </label>
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                    {SEAL_KEYS.map((key) => {
-                      const s = WAX_SEALS[key];
-                      const active = seal === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setSeal(key)}
-                          className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-all ${
-                            active
-                              ? isLight
-                                ? 'border-[#191917] bg-[#191917] text-[#f7f5ef]'
-                                : 'border-[#e8d3a6] bg-[#e8d3a6] text-[#141519]'
-                              : isLight
-                                ? 'border-[#191917]/14 opacity-75 hover:opacity-100'
-                                : 'border-white/12 opacity-75 hover:opacity-100'
-                          }`}
-                        >
-                          <span>{s.symbol}</span>
-                          <span>{s.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 3. Curated Paper/Crystal & Ribbon/Metal Palettes */}
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <span className="micro-label mb-2 block opacity-70">
-                      {archetype === 'orb' ? 'Tinte del Cristal' : 'Papel Algodón'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {GIFT_PAPER_PALETTE.map((swatch) => {
-                        const active = bodyColor === swatch.hex;
-                        return (
-                          <button
-                            key={swatch.id}
-                            type="button"
-                            title={swatch.name}
-                            aria-label={swatch.name}
-                            onClick={() => setBodyColor(swatch.hex)}
-                            style={{ backgroundColor: swatch.hex }}
-                            className={`h-7 w-7 cursor-pointer rounded-full border transition-transform ${
-                              active
-                                ? 'scale-115 border-current ring-2 ring-current/40'
-                                : 'border-black/20 opacity-85 hover:scale-105'
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div>
-                    <span className="micro-label mb-2 block opacity-70">
-                      {archetype === 'orb' ? 'Corona Metálica' : 'Lazo Satinado'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {GIFT_RIBBON_PALETTE.map((swatch) => {
-                        const active = accentColor === swatch.hex;
-                        return (
-                          <button
-                            key={swatch.id}
-                            type="button"
-                            title={swatch.name}
-                            aria-label={swatch.name}
-                            onClick={() => setAccentColor(swatch.hex)}
-                            style={{ backgroundColor: swatch.hex }}
-                            className={`h-7 w-7 cursor-pointer rounded-full border transition-transform ${
-                              active
-                                ? 'scale-115 border-current ring-2 ring-current/40'
-                                : 'border-black/20 opacity-85 hover:scale-105'
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Dedication Message (Sender identity comes strictly from Google OAuth) */}
-                <div>
-                  <div className="mb-1.5 flex items-center justify-between">
-                    <label htmlFor="gift-message" className="micro-label opacity-70">
-                      Dedicatoria
-                    </label>
-                    <span className="text-[11px] tabular-nums opacity-55">
-                      {message.length} / 220
-                    </span>
-                  </div>
-                  <textarea
-                    id="gift-message"
-                    rows={3}
-                    maxLength={220}
-                    required
-                    value={message}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Escribe un deseo, un recuerdo o una nota de gratitud para iluminar este invierno..."
-                    className={`font-serif-editorial w-full resize-none rounded-xl border px-3.5 py-2.5 text-lg leading-snug outline-none transition-colors ${inputClass}`}
-                  />
-                  <div className="mt-1.5 flex items-center gap-1.5 text-[11px] opacity-55">
-                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      Moderación IA activa · Máx. 2 regalos por cuenta · Sin enlaces ni
-                      teléfonos
-                    </span>
-                  </div>
-                </div>
-
-                {/* Submit CTA */}
-                <div className="flex items-center justify-end gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setLeaveGiftOpen(false)}
-                    className="cursor-pointer rounded-full px-4 py-2.5 text-xs font-medium opacity-70 transition-opacity hover:opacity-100"
-                  >
-                    Cancelar
-                  </button>
-                  <motion.button
-                    type="submit"
-                    disabled={isSubmitting}
-                    whileHover={{ scale: 1.015 }}
-                    whileTap={{ scale: 0.97 }}
-                    className={`cursor-pointer rounded-full px-6 py-2.5 text-sm font-medium tracking-wide transition-colors disabled:opacity-45 ${
-                      isLight
-                        ? 'bg-[#191917] text-[#f8f6f0] hover:bg-[#2c2b27]'
-                        : 'bg-[#e8d3a6] text-[#141519] hover:bg-[#f2dfb7]'
-                    }`}
-                  >
-                    {isSubmitting ? 'Verificando con IA…' : 'Depositar en el pedestal'}
-                  </motion.button>
                 </div>
               </form>
             )}

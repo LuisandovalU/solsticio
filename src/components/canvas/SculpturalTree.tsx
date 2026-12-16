@@ -12,7 +12,11 @@ import {
   getSmokedWalnutTextures,
 } from '../../utils/proceduralTextures';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
-import type { TreeEdition } from '../../types/solsticio';
+import {
+  TREE_GLAZE_PALETTE,
+  type TreeEdition,
+  type TreeOrnamentsStyle,
+} from '../../types/solsticio';
 import { soundEngine } from '../../utils/soundEngine';
 import { evaluateElasticSpring, getIntroElapsed } from '../../utils/introTimeline';
 
@@ -49,20 +53,31 @@ interface BaubleFinish {
   clearcoat: number;
 }
 
-const STANDARD_BAUBLE_FINISHES: BaubleFinish[] = [
-  { color: '#e3c485', metalness: 0.95, roughness: 0.14, clearcoat: 0.45 }, // 24k Champagne Gold
-  { color: '#b5593f', metalness: 0.08, roughness: 0.2, clearcoat: 0.94 }, // Kyoto Terracotta Enamel
-  { color: '#5c1d24', metalness: 0.1, roughness: 0.16, clearcoat: 0.96 }, // Deep Bordeaux Lacquer
-  { color: '#f5f1e8', metalness: 0.04, roughness: 0.18, clearcoat: 0.92 }, // Bone Bisque Porcelain
-  { color: '#966846', metalness: 0.93, roughness: 0.18, clearcoat: 0.38 }, // Burnished Architectural Bronze
+const CRISTAL_BAUBLE_FINISHES: BaubleFinish[] = [
+  { color: '#c41e28', metalness: 0.82, roughness: 0.12, clearcoat: 1.0 }, // Rojo Carmesí Espejo Navideño
+  { color: '#ecc872', metalness: 0.96, roughness: 0.11, clearcoat: 0.72 }, // Oro Champán 24k
+  { color: '#176647', metalness: 0.78, roughness: 0.13, clearcoat: 1.0 }, // Verde Pino Esmeralda
+  { color: '#f6f2e9', metalness: 0.16, roughness: 0.14, clearcoat: 1.0 }, // Perla Marfil Invernal
+  { color: '#8f1722', metalness: 0.38, roughness: 0.12, clearcoat: 1.0 }, // Laca Rubí Profundo
+  { color: '#dce0e8', metalness: 0.94, roughness: 0.11, clearcoat: 0.68 }, // Plata Espejo Helada
 ];
 
-const OBSIDIANA_BAUBLE_FINISHES: BaubleFinish[] = [
-  { color: '#f2ca74', metalness: 0.98, roughness: 0.1, clearcoat: 0.5 }, // 24k Mirror Gold
-  { color: '#c47447', metalness: 0.95, roughness: 0.16, clearcoat: 0.4 }, // Burnished Copper
-  { color: '#e6bc63', metalness: 0.97, roughness: 0.12, clearcoat: 0.45 }, // Warm Sovereign Gold
-  { color: '#b36239', metalness: 0.94, roughness: 0.18, clearcoat: 0.35 }, // Rose Copper
-  { color: '#f6d78e', metalness: 0.98, roughness: 0.09, clearcoat: 0.5 }, // Pale Champagne 24k
+const ANTIGUAS_BAUBLE_FINISHES: BaubleFinish[] = [
+  { color: '#f2ca74', metalness: 0.98, roughness: 0.11, clearcoat: 0.55 }, // Oro 24k Espejo
+  { color: '#c47447', metalness: 0.95, roughness: 0.16, clearcoat: 0.45 }, // Cobre Bruñido
+  { color: '#d49b4b', metalness: 0.96, roughness: 0.14, clearcoat: 0.5 }, // Bronce Imperial
+  { color: '#9e5834', metalness: 0.92, roughness: 0.2, clearcoat: 0.4 }, // Cobre Rosa Antiguo
+  { color: '#f6d78e', metalness: 0.97, roughness: 0.1, clearcoat: 0.55 }, // Champán Pálido
+  { color: '#8c6b3f', metalness: 0.93, roughness: 0.22, clearcoat: 0.35 }, // Latón Ahumado
+];
+
+const CERAMICA_BAUBLE_FINISHES: BaubleFinish[] = [
+  { color: '#f2ece1', metalness: 0.02, roughness: 0.56, clearcoat: 0.14 }, // Porcelana Bisque Mate
+  { color: '#b86449', metalness: 0.03, roughness: 0.52, clearcoat: 0.18 }, // Arcilla Terracota
+  { color: '#5b7566', metalness: 0.03, roughness: 0.5, clearcoat: 0.18 }, // Gres Salvia
+  { color: '#d8c5a5', metalness: 0.03, roughness: 0.54, clearcoat: 0.15 }, // Arena Tostada
+  { color: '#9e6b6e', metalness: 0.03, roughness: 0.52, clearcoat: 0.18 }, // Rosa Ceniza Mate
+  { color: '#374859', metalness: 0.04, roughness: 0.5, clearcoat: 0.2 }, // Azul Pizarra Mate
 ];
 
 function createTurnedTrunkGeometry(): THREE.LatheGeometry {
@@ -115,52 +130,42 @@ function createTeardropPendantGeometry(): THREE.LatheGeometry {
   return geom;
 }
 
-/**
- * Custom Haute-Joaillerie Pendant 2: Architectural Faceted Diamond Bicone Spindle
- */
-function createDiamondSpindleGeometry(): THREE.LatheGeometry {
-  const pts: THREE.Vector2[] = [
-    new THREE.Vector2(0.001, -1.38),
-    new THREE.Vector2(0.28, -0.82),
-    new THREE.Vector2(0.92, -0.08),
-    new THREE.Vector2(0.95, 0.0),
-    new THREE.Vector2(0.88, 0.1),
-    new THREE.Vector2(0.32, 0.72),
-    new THREE.Vector2(0.001, 1.0),
-  ];
-  // 12 radial facets for crisp jewelry-cut reflections
-  const geom = new THREE.LatheGeometry(pts, 12);
-  geom.computeVertexNormals();
-  return geom;
-}
-
-// Haute-Galerie Smoked Celadon-Mineral Stoneware Gradient (distinct from generic pine green)
-const gresBaseColor = new THREE.Color('#21362e');
-const gresTopColor = new THREE.Color('#476659');
 
 function TierMaterial({
   edition,
   tierIndex,
+  glazeColor,
 }: {
   edition: TreeEdition;
   tierIndex: number;
+  glazeColor: string;
 }) {
   const ceramicTex = useMemo(() => getCeramicLatheTextures(), []);
 
-  const gresTierColor = useMemo(() => {
+  const { tierColor, attenuationHex } = useMemo(() => {
+    const preset =
+      TREE_GLAZE_PALETTE.find((p) => p.baseHex.toLowerCase() === glazeColor.toLowerCase()) ??
+      null;
+    const base = new THREE.Color(preset ? preset.baseHex : glazeColor);
+    const top = preset
+      ? new THREE.Color(preset.topHex)
+      : base.clone().offsetHSL(0, -0.03, 0.14);
     const t = tierIndex / 7;
-    return gresBaseColor.clone().lerp(gresTopColor, t);
-  }, [tierIndex]);
+    return {
+      tierColor: base.clone().lerp(top, t),
+      attenuationHex: '#' + top.getHexString(),
+    };
+  }, [glazeColor, tierIndex]);
 
   if (edition === 'cristal') {
     return (
       <meshPhysicalMaterial
         key="cristal"
-        color="#dff2ea"
+        color="#eef7f4"
         transmission={0.88}
         thickness={1.2}
         ior={1.49}
-        attenuationColor="#175e47"
+        attenuationColor={attenuationHex}
         attenuationDistance={1.35}
         roughness={0.06}
         metalness={0.0}
@@ -193,20 +198,20 @@ function TierMaterial({
     );
   }
 
-  // 'gres': Fluted Kyoto Celadon-Mineral Satin Stoneware with warm alabaster sheen
+  // 'gres': Fluted Ceramic Glaze customized by user's selected `glazeColor`
   return (
     <meshPhysicalMaterial
       key="gres"
       customProgramCacheKey={cacheGresProgram}
       onBeforeCompile={compileGresFresnel}
-      color={gresTierColor}
-      roughness={0.3}
+      color={tierColor}
+      roughness={0.29}
       metalness={0.04}
-      clearcoat={0.72}
-      clearcoatRoughness={0.18}
-      sheen={0.38}
+      clearcoat={0.74}
+      clearcoatRoughness={0.17}
+      sheen={0.35}
       sheenRoughness={0.38}
-      sheenColor="#b9cbbd"
+      sheenColor="#d8d4c8"
       bumpMap={ceramicTex.bumpMap}
       bumpScale={0.0055}
       roughnessMap={ceramicTex.roughnessMap}
@@ -216,6 +221,8 @@ function TierMaterial({
 
 export function SculpturalTree() {
   const edition = useSolsticioStore((s) => s.edition);
+  const glazeColor = useSolsticioStore((s) => s.glazeColor);
+  const ornamentsStyle: TreeOrnamentsStyle = useSolsticioStore((s) => s.ornamentsStyle);
   const atmosphere = useSolsticioStore((s) => s.atmosphere);
   const shakeTimestamp = useSolsticioStore((s) => s.shakeTimestamp);
   const pulseTimestamp = useSolsticioStore((s) => s.pulseTimestamp);
@@ -234,14 +241,13 @@ export function SculpturalTree() {
     []
   );
 
-  // 3 Bespoke Haute-Joaillerie Pendant Geometries
-  const sphereGeom = useMemo(() => new THREE.SphereGeometry(1, 32, 32), []);
+  // Classic Spherical Christmas Bauble + Delicate Blown-Glass Drop Geometries
+  const sphereGeom = useMemo(() => new THREE.SphereGeometry(1, 36, 36), []);
   const teardropGeom = useMemo(() => createTeardropPendantGeometry(), []);
-  const spindleGeom = useMemo(() => createDiamondSpindleGeometry(), []);
 
-  // 30 Golden-Angle Couture Pendants grouped by their parent tier (0..6)
+  // 48 Golden-Angle Christmas Baubles (Esferas Navideñas) grouped by their parent tier (0..6)
   const ornamentsByTier = useMemo(() => {
-    const all = generateGoldenAngleOrnaments(30);
+    const all = generateGoldenAngleOrnaments(48);
     const grouped: OrnamentAnchor[][] = Array.from({ length: 8 }, () => []);
     for (const item of all) {
       grouped[item.tierIndex].push(item);
@@ -353,7 +359,11 @@ export function SculpturalTree() {
   });
 
   const activeFinishes =
-    edition === 'obsidiana' ? OBSIDIANA_BAUBLE_FINISHES : STANDARD_BAUBLE_FINISHES;
+    ornamentsStyle === 'antiguas' || edition === 'obsidiana'
+      ? ANTIGUAS_BAUBLE_FINISHES
+      : ornamentsStyle === 'ceramica'
+        ? CERAMICA_BAUBLE_FINISHES
+        : CRISTAL_BAUBLE_FINISHES;
 
   const handleTierPluck = (idx: number) => {
     tierPluckEnergy.current[idx] = 1.0;
@@ -398,7 +408,7 @@ export function SculpturalTree() {
                 receiveShadow
                 onPointerEnter={() => handleTierPluck(idx)}
               >
-                <TierMaterial edition={edition} tierIndex={idx} />
+                <TierMaterial edition={edition} tierIndex={idx} glazeColor={glazeColor} />
               </mesh>
 
               {/* Recessed Inter-Tier Architectural Warm-Gold Luminary Slit */}
@@ -440,18 +450,14 @@ export function SculpturalTree() {
                 </mesh>
               )}
 
-              {/* 30 Bespoke Couture Pendants (Amphora Drops, Faceted Spindles & Ringed Astral Pearls) */}
-              {ornamentsByTier[idx].map((b) => {
+              {/* 48 Classic Glossy / Antique / Ceramic Spherical Christmas Baubles */}
+              {ornamentsStyle !== 'sin' &&
+                ornamentsByTier[idx].map((b) => {
                 const finish = activeFinishes[b.finishIndex % activeFinishes.length];
-                const wireLen = Math.max(0.02, b.capY - (b.position[1] + b.radius));
+                const wireLen = Math.max(0.018, b.capY - (b.position[1] + b.radius));
                 const localDropY = b.position[1] - b.capY;
-                const silhouetteType = b.id % 3; // 0: Amphora Teardrop, 1: Faceted Diamond Spindle, 2: Astral Ringed Pearl
-                const pendantGeom =
-                  silhouetteType === 0
-                    ? teardropGeom
-                    : silhouetteType === 1
-                      ? spindleGeom
-                      : sphereGeom;
+                const isDropAccent = b.id % 7 === 6;
+                const pendantGeom = isDropAccent ? teardropGeom : sphereGeom;
 
                 return (
                   <group
@@ -462,19 +468,26 @@ export function SculpturalTree() {
                       else baublePivotRefs.current.delete(b.id);
                     }}
                   >
-                    {/* Fine Brass Jeweler's Suspension Chain/Wire */}
+                    {/* Fine Gold Ornament Hanger Thread */}
                     <mesh position={[0, localDropY + b.radius + wireLen * 0.5, 0]}>
-                      <cylinderGeometry args={[0.0025, 0.0025, wireLen, 8]} />
-                      <meshStandardMaterial color="#d8b773" metalness={0.94} roughness={0.22} />
+                      <cylinderGeometry args={[0.0024, 0.0024, wireLen, 8]} />
+                      <meshStandardMaterial color="#e0be77" metalness={0.95} roughness={0.2} />
                     </mesh>
 
-                    {/* Brushed Brass Filigree Crown Cap */}
-                    <mesh position={[0, localDropY + b.radius * 0.96, 0]}>
-                      <cylinderGeometry args={[b.radius * 0.2, b.radius * 0.28, 0.018, 16]} />
-                      <meshStandardMaterial color="#dfbd78" metalness={0.95} roughness={0.18} />
+                    {/* Classic Scalloped Brass Christmas Bauble Cap (Casquillo de Esfera) + Wire Loop */}
+                    <mesh position={[0, localDropY + b.radius * 0.97, 0]}>
+                      <cylinderGeometry args={[b.radius * 0.22, b.radius * 0.27, 0.02, 14]} />
+                      <meshStandardMaterial color="#e4c27a" metalness={0.96} roughness={0.17} />
+                    </mesh>
+                    <mesh
+                      position={[0, localDropY + b.radius * 0.97 + 0.013, 0]}
+                      raycast={() => null}
+                    >
+                      <torusGeometry args={[b.radius * 0.11, 0.0022, 8, 18]} />
+                      <meshStandardMaterial color="#ebd08e" metalness={0.96} roughness={0.16} />
                     </mesh>
 
-                    {/* Bespoke Couture Pendant Body */}
+                    {/* Glossy Spherical Christmas Bauble Body */}
                     <mesh
                       geometry={pendantGeom}
                       position={[0, localDropY, 0]}
@@ -487,26 +500,10 @@ export function SculpturalTree() {
                         metalness={finish.metalness}
                         roughness={finish.roughness}
                         clearcoat={finish.clearcoat}
-                        clearcoatRoughness={0.1}
-                        envMapIntensity={1.4}
+                        clearcoatRoughness={0.07}
+                        envMapIntensity={1.55}
                       />
                     </mesh>
-
-                    {/* Miniature Tilted 24k Gold Equatorial Ring on Astral Pearls */}
-                    {silhouetteType === 2 && (
-                      <mesh
-                        position={[0, localDropY, 0]}
-                        rotation={[1.15, 0.3, 0]}
-                        raycast={() => null}
-                      >
-                        <torusGeometry args={[b.radius * 1.24, 0.0022, 8, 36]} />
-                        <meshStandardMaterial
-                          color="#e8c478"
-                          metalness={0.96}
-                          roughness={0.14}
-                        />
-                      </mesh>
-                    )}
                   </group>
                 );
               })}

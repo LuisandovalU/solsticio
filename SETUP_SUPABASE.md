@@ -59,43 +59,35 @@ npx supabase functions deploy submit-gift --no-verify-jwt
 
 La Edge Function **no** se sube a AWS. Sigue en Supabase (`submit-gift`) porque ahí valida el JWT de Google, escribe con `service_role` y respeta el RLS. AWS solo hospeda el sitio estático.
 
-## 5. Subir el sitio a AWS Amplify (1 min)
+## 5. Subir a GitHub y Desplegar en AWS Amplify en Producción (2 min)
 
-1. Sube el repositorio a GitHub.
-2. En [AWS Amplify Console](https://console.aws.amazon.com/amplify/home) elige **Create new app → Host web app** y conecta el repositorio.
-3. Build settings (Vite). Amplify suele detectarlas; si no, pega esto:
+El repositorio ya incluye [`amplify.yml`](./amplify.yml) en la raíz para que AWS Amplify detecte automáticamente el build de Vite y el caché de assets.
 
-   ```yaml
-   version: 1
-   frontend:
-     phases:
-       preBuild:
-         commands:
-           - npm ci
-       build:
-         commands:
-           - npm run build
-     artifacts:
-       baseDirectory: dist
-       files:
-         - '**/*'
-     cache:
-       paths:
-         - node_modules/**/*
+1. **Sube el código a GitHub**:
+   ```bash
+   git add .
+   git commit -m "feat: Solsticio 3D production ready for AWS Amplify + Supabase"
+   git branch -M main
+   git remote add origin https://github.com/<TU_USUARIO>/<TU_REPO>.git
+   git push -u origin main
    ```
+2. En [AWS Amplify Console](https://console.aws.amazon.com/amplify/home) elige **Create new app → GitHub**, selecciona tu repositorio y la rama `main`.
+3. Amplify detectará automáticamente [`amplify.yml`](./amplify.yml) (`npm ci` → `npm run build` → `dist`).
+4. En **Environment variables** (antes de lanzar el deploy) agrega únicamente estas 2 variables públicas:
+   - `VITE_SUPABASE_URL` = `https://<PROJECT_REF>.supabase.co`
+   - `VITE_SUPABASE_ANON_KEY` = `<TU_ANON_PUBLIC_KEY>`
+   *(Jamás pongas `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY` en Amplify; esas viven seguras en los secretos de Supabase Edge Functions).*
+5. Una vez desplegada la app, abre en Amplify el menú lateral **Hosting → Rewrites and redirects → Manage redirects** y añade **una regla SPA (tipo `200 (Rewrite)`)** para que los enlaces únicos `/t/tu-nombre` funcionen al compartirlos por WhatsApp:
+   - **Source address**:
+     ```text
+     </^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp|wasm)$)([^.]+$)/>
+     ```
+   - **Target address**: `/index.html`
+   - **Type**: `200 (Rewrite)`
+6. Copia tu dominio de producción de Amplify (ej. `https://main.<app-id>.amplifyapp.com` o tu dominio propio en **Custom domains**) y configúralo en **Supabase → Authentication → URL Configuration**:
+   - **Site URL**: `https://main.<app-id>.amplifyapp.com`
+   - **Redirect URLs**:
+     - `https://main.<app-id>.amplifyapp.com/**`
+     - `http://localhost:5173/**`
 
-4. En **Environment variables** agrega `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`. No subas `OPENAI_API_KEY` ni la `service_role`.
-5. En **Rewrites and redirects** añade una regla SPA (tipo **200 Rewrite**) para que cualquier ruta sin archivo caiga en `/index.html`. Source:
-
-   ```text
-   </^[^.]+$|\.(?!(css|gif|ico|jpg|js|png|txt|svg|woff|woff2|ttf|map|json|webp)$)([^.]+$)/>
-   ```
-
-   Target: `/index.html`. Sin esta regla, recargar la página en Amplify devuelve 404.
-
-6. Deploy. Copia la URL `https://<rama>.<app-id>.amplifyapp.com`.
-7. En **Supabase → Authentication → URL Configuration**:
-   - **Site URL**: esa URL de Amplify.
-   - **Redirect URLs**: `https://<rama>.<app-id>.amplifyapp.com/**` y `http://localhost:5173/**`.
-
-Sin eso, Google OAuth vuelve a localhost y el login en el celular falla.
+¡Listo! Cada usuario podrá iniciar sesión con Google en 1 toque, personalizar esmalte, remate, luces y esferas de su árbol, y compartir su enlace único `/t/su-nombre` en producción.

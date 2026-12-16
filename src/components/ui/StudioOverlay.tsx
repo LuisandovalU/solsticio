@@ -2,13 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Camera,
+  CircleHelp,
   Eye,
   EyeOff,
   Gift,
+  Lightbulb,
   Music,
   Plus,
   Share2,
   ShieldCheck,
+  SlidersHorizontal,
   Snowflake,
   Sparkles,
   Volume2,
@@ -30,7 +33,8 @@ import { soundEngine } from '../../utils/soundEngine';
 import { exportEditorialPoster } from '../../utils/posterExport';
 import { GoogleMark, UserAvatar } from './GoogleAuthButton';
 import { SolsticioLockup } from './SolsticioLockup';
-import { isTreeTimeLocked } from '../../utils/moderationUtils';
+import { CREATOR_CREDITS, InstagramIcon } from './HowItWorksModal';
+import { buildTreeShareUrl, isTreeTimeLocked } from '../../utils/moderationUtils';
 
 const ATMOSPHERES: AtmosphereMode[] = ['marfil', 'ocaso', 'solsticio'];
 const EDITIONS: TreeEdition[] = ['gres', 'cristal', 'obsidiana'];
@@ -44,6 +48,7 @@ const ATMOSPHERE_TITLES: Record<AtmosphereMode, string> = {
 export function StudioOverlay() {
   const atmosphere = useSolsticioStore((s) => s.atmosphere);
   const edition = useSolsticioStore((s) => s.edition);
+  const lightsMode = useSolsticioStore((s) => s.lightsMode);
   const snowEnabled = useSolsticioStore((s) => s.snowEnabled);
   const ambientMusicEnabled = useSolsticioStore((s) => s.ambientMusicEnabled);
   const muted = useSolsticioStore((s) => s.muted);
@@ -55,16 +60,19 @@ export function StudioOverlay() {
   const isLeaveGiftOpen = useSolsticioStore((s) => s.isLeaveGiftOpen);
   const isOwnerInboxOpen = useSolsticioStore((s) => s.isOwnerInboxOpen);
   const isCreateTreeOpen = useSolsticioStore((s) => s.isCreateTreeOpen);
+  const isHowItWorksOpen = useSolsticioStore((s) => s.isHowItWorksOpen);
   const introComplete = useSolsticioStore((s) => s.introComplete);
 
   const setAtmosphere = useSolsticioStore((s) => s.setAtmosphere);
   const setEdition = useSolsticioStore((s) => s.setEdition);
+  const toggleLightsMode = useSolsticioStore((s) => s.toggleLightsMode);
   const toggleSnow = useSolsticioStore((s) => s.toggleSnow);
   const setAmbientMusicEnabled = useSolsticioStore((s) => s.setAmbientMusicEnabled);
   const toggleMuted = useSolsticioStore((s) => s.toggleMuted);
   const setLeaveGiftOpen = useSolsticioStore((s) => s.setLeaveGiftOpen);
   const setOwnerInboxOpen = useSolsticioStore((s) => s.setOwnerInboxOpen);
   const setCreateTreeOpen = useSolsticioStore((s) => s.setCreateTreeOpen);
+  const setHowItWorksOpen = useSolsticioStore((s) => s.setHowItWorksOpen);
   const signInWithGoogle = useSolsticioStore((s) => s.signInWithGoogle);
   const triggerShake = useSolsticioStore((s) => s.triggerShake);
   const triggerPulse = useSolsticioStore((s) => s.triggerPulse);
@@ -224,9 +232,7 @@ export function StudioOverlay() {
   };
 
   const handleShare = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?tree=${encodeURIComponent(
-      activeTree.slug
-    )}`;
+    const shareUrl = buildTreeShareUrl(activeTree.slug);
     const shareText = timeLocked
       ? `Deja un regalo en el árbol de ${activeTree.ownerName}. Las cartas se abren el 25 de diciembre.`
       : `Deja un regalo en el árbol de ${activeTree.ownerName}.`;
@@ -236,11 +242,11 @@ export function StudioOverlay() {
         return;
       }
       await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
-      toast.success('Enlace copiado para WhatsApp', {
-        description: shareText,
+      toast.success('Enlace único copiado para WhatsApp', {
+        description: shareUrl,
       });
     } catch {
-      toast('Comparte este enlace con tu gente', {
+      toast('Tu enlace único del árbol', {
         description: shareUrl,
       });
     }
@@ -254,11 +260,17 @@ export function StudioOverlay() {
     gifts.length === 1 ? 'Regalo' : 'Regalos'
   }`;
 
-  const headerVisible = introComplete && !isCinemaMode;
+  const headerVisible = introComplete && !isCinemaMode && !isCreateTreeOpen;
   const dockHidden =
     !introComplete ||
     isCinemaMode ||
-    Boolean(selectedGiftId || isLeaveGiftOpen || isOwnerInboxOpen || isCreateTreeOpen);
+    Boolean(
+      selectedGiftId ||
+        isLeaveGiftOpen ||
+        isOwnerInboxOpen ||
+        isCreateTreeOpen ||
+        isHowItWorksOpen
+    );
   const editorialEase: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
   return (
@@ -423,6 +435,29 @@ export function StudioOverlay() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                toggleLightsMode();
+                void soundEngine.playEditionPulse();
+              }}
+              title={
+                lightsMode === 'navidenas'
+                  ? 'Luces navideñas multicolor activas (toca para blanco cálido)'
+                  : 'Luces blancas cálidas activas (toca para multicolor navideño)'
+              }
+              aria-label="Cambiar modo de luces navideñas"
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
+                lightsMode === 'navidenas'
+                  ? isLightMode
+                    ? 'ring-1 ring-[#b81d24]/45 text-[#9e1b22]'
+                    : 'border-[#e8d3a6]/45 bg-[#e8d3a6]/14 text-[#ffd98e]'
+                  : 'opacity-80'
+              }`}
+            >
+              <Lightbulb className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
               onClick={toggleSnow}
               title={snowEnabled ? 'Ocultar nieve' : 'Activar nieve'}
               aria-label="Alternar nieve volumétrica"
@@ -481,6 +516,16 @@ export function StudioOverlay() {
               <span className="hidden text-[11px] font-medium tracking-wider uppercase lg:inline">
                 Postal 4:5
               </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setHowItWorksOpen(true)}
+              title="Cómo funciona Solsticio"
+              aria-label="Cómo funciona"
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover}`}
+            >
+              <CircleHelp className="h-4 w-4" strokeWidth={1.8} />
             </button>
 
             <button
@@ -580,6 +625,38 @@ export function StudioOverlay() {
         </span>
         <span className="h-12 w-px bg-current/40" />
       </motion.aside>
+
+      {/* SUBTLE CORNER AUTHOR SIGNATURE & QUICK '?' HELP PILL (Bottom-Right on Desktop) */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={dockHidden ? { opacity: 0, y: 12 } : { opacity: 1, y: 0 }}
+        transition={{ duration: 0.6, delay: uiEntranceSettled ? 0 : 0.62 }}
+        className={`${
+          dockHidden ? 'pointer-events-none' : 'pointer-events-auto'
+        } fixed right-6 bottom-6 z-30 hidden items-center gap-2 lg:flex`}
+      >
+        <a
+          href={CREATOR_CREDITS.instagramUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={`Desarrollado por ${CREATOR_CREDITS.name} (@${CREATOR_CREDITS.instagramHandle})`}
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[10.5px] font-medium opacity-70 backdrop-blur-xl transition-opacity hover:opacity-100 ${glassSurface}`}
+        >
+          <span>Desarrollado por {CREATOR_CREDITS.name}</span>
+          <span className="opacity-40">·</span>
+          <InstagramIcon className="h-3 w-3" />
+          <span>@{CREATOR_CREDITS.instagramHandle}</span>
+        </a>
+        <button
+          type="button"
+          onClick={() => setHowItWorksOpen(true)}
+          title="Cómo funciona"
+          aria-label="Abrir guía Cómo funciona"
+          className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border opacity-75 backdrop-blur-xl transition-opacity hover:opacity-100 ${glassSurface}`}
+        >
+          <CircleHelp className="h-4 w-4" strokeWidth={1.85} />
+        </button>
+      </motion.div>
 
       {/* BOTTOM FLOATING SCULPTURAL EDITION (Beat 5) & ACTION DOCK (Beat 6) */}
       <div className="pointer-events-none fixed inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] z-30 flex flex-col items-center gap-2.5 px-3 sm:bottom-7">
@@ -696,17 +773,24 @@ export function StudioOverlay() {
             <span>Agitar</span>
           </motion.button>
 
-          {!isOwner && (
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              onClick={handleCreateOwnTree}
-              className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2.5 text-[13px] font-medium transition-colors sm:px-4 sm:text-sm ${iconBtnHover}`}
-            >
-              <Plus className="h-4 w-4" strokeWidth={1.7} />
-              <span>Crear el mío</span>
-            </motion.button>
-          )}
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.97 }}
+            onClick={handleCreateOwnTree}
+            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2.5 text-[13px] font-medium transition-colors sm:px-4 sm:text-sm ${iconBtnHover}`}
+          >
+            {isOwner ? (
+              <>
+                <SlidersHorizontal className="h-4 w-4" strokeWidth={1.7} />
+                <span>Personalizar</span>
+              </>
+            ) : (
+              <>
+                <Plus className="h-4 w-4" strokeWidth={1.7} />
+                <span>Crear mi árbol</span>
+              </>
+            )}
+          </motion.button>
           </div>
         </motion.div>
       </div>

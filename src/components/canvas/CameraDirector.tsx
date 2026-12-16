@@ -15,6 +15,7 @@ export function CameraDirector() {
   const controlsRef = useRef<CameraControls>(null);
   const selectedGiftId = useSolsticioStore((s) => s.selectedGiftId);
   const isLeaveGiftOpen = useSolsticioStore((s) => s.isLeaveGiftOpen);
+  const isCreateTreeOpen = useSolsticioStore((s) => s.isCreateTreeOpen);
   const setIntroComplete = useSolsticioStore((s) => s.setIntroComplete);
   const { size, camera } = useThree();
 
@@ -39,6 +40,20 @@ export function CameraDirector() {
   const masterCamY = isPortrait ? 3.45 : 2.98;
   const masterTargetY = isPortrait ? 2.74 : 2.48;
   const masterHorizDist = Math.hypot(masterX, masterZ);
+  const customizerSidePanel = isCreateTreeOpen && size.width >= 1024;
+  const customizerBottomSheet = isCreateTreeOpen && size.width < 1024;
+  const frameDist = customizerBottomSheet
+    ? masterHorizDist * (isPortrait ? 1.1 : 1.06)
+    : customizerSidePanel
+      ? masterHorizDist * 1.02
+      : masterHorizDist;
+  const frameTargetX = customizerSidePanel
+    ? Math.min(2.8, 1.15 + (420 / Math.max(size.width, 1)) * 3.2)
+    : 0;
+  const frameTargetY = customizerBottomSheet
+    ? masterTargetY - (isPortrait ? 2.05 : 1.55)
+    : masterTargetY;
+  const frameCamY = customizerBottomSheet ? masterCamY - 0.15 : masterCamY;
 
   // Starting pose for the 1.8s opening dolly-in (exact z = 10.5 on desktop; proportional wider Z on portrait)
   const introStartZ = isPortrait ? masterZ + 1.9 : 10.5;
@@ -68,10 +83,38 @@ export function CameraDirector() {
     if (!ctrl || !introDoneRef.current || selectedGiftId) return;
 
     const currentAzimuth = ctrl.azimuthAngle || Math.atan2(masterX, masterZ);
-    const camX = Math.sin(currentAzimuth) * masterHorizDist;
-    const camZ = Math.cos(currentAzimuth) * masterHorizDist;
-    void ctrl.setLookAt(camX, masterCamY, camZ, 0, masterTargetY, 0, true);
-  }, [masterHorizDist, masterTargetY, masterCamY, masterX, masterZ, selectedGiftId]);
+    const camX = Math.sin(currentAzimuth) * frameDist;
+    const camZ = Math.cos(currentAzimuth) * frameDist;
+    void ctrl.setLookAt(camX, frameCamY, camZ, frameTargetX, frameTargetY, 0, true);
+  }, [
+    frameDist,
+    frameTargetY,
+    frameCamY,
+    frameTargetX,
+    masterX,
+    masterZ,
+    selectedGiftId,
+  ]);
+
+  useEffect(() => {
+    const ctrl = controlsRef.current;
+    if (!ctrl || !introDoneRef.current || selectedGiftId) return;
+
+    const azimuth = Math.atan2(masterX, masterZ);
+    const camX = Math.sin(azimuth) * frameDist;
+    const camZ = Math.cos(azimuth) * frameDist;
+    ctrl.smoothTime = 0.55;
+    void ctrl.setLookAt(camX, frameCamY, camZ, frameTargetX, frameTargetY, 0, true);
+  }, [
+    isCreateTreeOpen,
+    frameDist,
+    frameCamY,
+    frameTargetX,
+    frameTargetY,
+    masterX,
+    masterZ,
+    selectedGiftId,
+  ]);
 
   // Fly camera to close-up of selected gift, or glide back to editorial master shot on close
   useEffect(() => {
@@ -106,20 +149,21 @@ export function CameraDirector() {
       }
     } else if (prevSelectedRef.current !== null) {
       const azimuth = ctrl.azimuthAngle;
-      const camX = Math.sin(azimuth) * masterHorizDist;
-      const camZ = Math.cos(azimuth) * masterHorizDist;
+      const camX = Math.sin(azimuth) * frameDist;
+      const camZ = Math.cos(azimuth) * frameDist;
 
       ctrl.smoothTime = 0.62;
-      void ctrl.setLookAt(camX, masterCamY, camZ, 0, masterTargetY, 0, true);
+      void ctrl.setLookAt(camX, frameCamY, camZ, frameTargetX, frameTargetY, 0, true);
     }
 
     prevSelectedRef.current = selectedGiftId;
   }, [
     selectedGiftId,
     isPortrait,
-    masterHorizDist,
-    masterCamY,
-    masterTargetY,
+    frameDist,
+    frameCamY,
+    frameTargetX,
+    frameTargetY,
     setIntroComplete,
   ]);
 
@@ -164,7 +208,7 @@ export function CameraDirector() {
     }
 
     // 3. Gentle idle auto-orbit + 35mm cinema breathing & subtle vitrine mouse parallax
-    if (!selectedGiftId && !isLeaveGiftOpen && !isUserInteracting.current) {
+    if (!selectedGiftId && !isLeaveGiftOpen && !isCreateTreeOpen && !isUserInteracting.current) {
       const idleSeconds = (performance.now() - lastInteractionEndedAt.current) / 1000;
       const elapsed = state.clock.getElapsedTime();
       if (idleSeconds > 1.8) {

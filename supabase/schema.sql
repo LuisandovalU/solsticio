@@ -13,6 +13,10 @@ create table if not exists public.trees (
   owner_name text not null check (char_length(owner_name) between 1 and 80),
   edition text not null default 'ceramic' check (edition in ('ceramic', 'crystal', 'obsidian')),
   atmosphere text not null default 'solsticio' check (atmosphere in ('marfil', 'ocaso', 'solsticio')),
+  glaze_color text not null default '#1b362b' check (glaze_color ~ '^#[0-9a-fA-F]{6}$'),
+  topper text not null default 'estrella' check (topper in ('estrella', 'luna', 'rombo', 'corazon', 'flor')),
+  lights_mode text not null default 'navidenas' check (lights_mode in ('navidenas', 'calidas', 'apagadas')),
+  ornaments_style text not null default 'cristal' check (ornaments_style in ('cristal', 'antiguas', 'ceramica', 'sin')),
   unlock_at timestamptz null,
   privacy_mode text not null default 'google_only' check (privacy_mode in ('google_only', 'secret_question', 'vip_invite')),
   secret_question text null check (secret_question is null or char_length(secret_question) <= 160),
@@ -23,6 +27,12 @@ create table if not exists public.trees (
 
 create index if not exists idx_trees_slug on public.trees(slug);
 create index if not exists idx_trees_owner_id on public.trees(owner_id);
+
+-- Migración idempotente por si `public.trees` ya existía antes de agregar personalización visual:
+alter table public.trees add column if not exists glaze_color text not null default '#1b362b';
+alter table public.trees add column if not exists topper text not null default 'estrella';
+alter table public.trees add column if not exists lights_mode text not null default 'navidenas';
+alter table public.trees add column if not exists ornaments_style text not null default 'cristal';
 
 -- 2. TABLA: gifts (Regalos verificados por Edge Function + IA)
 create table if not exists public.gifts (
@@ -35,8 +45,12 @@ create table if not exists public.gifts (
   message text not null check (char_length(message) between 1 and 220),
   box_color text not null check (box_color ~ '^#[0-9a-fA-F]{6}$'),
   ribbon_color text not null check (ribbon_color ~ '^#[0-9a-fA-F]{6}$'),
-  archetype text not null check (archetype in ('atelier', 'hatbox', 'orb')),
-  seal text not null check (seal in ('deseo', 'carino', 'gratitud', 'nostalgia')),
+  archetype text not null check (archetype in ('atelier', 'hatbox', 'orb', 'cofre', 'bombonera', 'prisma')),
+  seal text not null check (seal in ('deseo', 'carino', 'gratitud', 'nostalgia', 'alegria', 'paz', 'promesa', 'hogar')),
+  pattern text not null default 'liso' check (pattern in ('liso', 'raya', 'motas', 'damasco', 'constelacion')),
+  ribbon_style text not null default 'cruz' check (ribbon_style in ('cruz', 'banda', 'diagonal')),
+  bow_style text not null default 'lazo' check (bow_style in ('lazo', 'roseton', 'nudo', 'sin')),
+  charm text not null default 'ninguno' check (charm in ('ninguno', 'estrella', 'campana', 'ramita')),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
   ai_verified boolean not null default false,
   spawn_x double precision not null default 1.32,
@@ -73,15 +87,18 @@ alter table public.vip_invites enable row level security;
 revoke all on public.trees from anon, authenticated;
 grant select (
   id, slug, owner_id, owner_name, edition, atmosphere,
+  glaze_color, topper, lights_mode, ornaments_style,
   unlock_at, privacy_mode, secret_question, require_approval, created_at
 ) on public.trees to anon, authenticated;
 grant insert (
   slug, owner_id, owner_name, edition, atmosphere,
+  glaze_color, topper, lights_mode, ornaments_style,
   unlock_at, privacy_mode, secret_question, secret_answer_hash, require_approval
 ) on public.trees to authenticated;
 grant update (
-  owner_name, edition, atmosphere, unlock_at,
-  privacy_mode, secret_question, secret_answer_hash, require_approval
+  slug, owner_name, edition, atmosphere,
+  glaze_color, topper, lights_mode, ornaments_style,
+  unlock_at, privacy_mode, secret_question, secret_answer_hash, require_approval
 ) on public.trees to authenticated;
 grant delete on public.trees to authenticated;
 
@@ -117,7 +134,7 @@ create policy "trees_owner_delete"
 revoke all on public.gifts from anon, authenticated;
 grant select (
   id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked,
-  box_color, ribbon_color, archetype, seal, status, ai_verified,
+  box_color, ribbon_color, archetype, seal, pattern, ribbon_style, bow_style, charm, status, ai_verified,
   spawn_x, spawn_z, rotation_y, created_at
 ) on public.gifts to anon, authenticated;
 grant update (status) on public.gifts to authenticated;
@@ -232,6 +249,10 @@ select
   g.ribbon_color,
   g.archetype,
   g.seal,
+  g.pattern,
+  g.ribbon_style,
+  g.bow_style,
+  g.charm,
   g.status,
   g.ai_verified,
   g.spawn_x,

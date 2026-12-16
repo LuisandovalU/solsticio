@@ -6,6 +6,7 @@ import { LeaveGiftModal } from './components/ui/LeaveGiftModal';
 import { GiftCardModal } from './components/ui/GiftCardModal';
 import { OwnerInboxModal } from './components/ui/OwnerInboxModal';
 import { CreateTreeModal } from './components/ui/CreateTreeModal';
+import { HowItWorksModal } from './components/ui/HowItWorksModal';
 import { useSolsticioStore } from './store/useSolsticioStore';
 import { ATMOSPHERE_META } from './types/solsticio';
 import { soundEngine } from './utils/soundEngine';
@@ -68,6 +69,7 @@ export function App() {
       <GiftCardModal />
       <OwnerInboxModal />
       <CreateTreeModal />
+      <HowItWorksModal />
 
       {/* Stackable Editorial Notifications */}
       <Toaster

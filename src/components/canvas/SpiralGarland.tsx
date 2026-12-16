@@ -5,25 +5,60 @@ import { getTreeEnvelopeRadiusAtY } from '../../utils/treeMath';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
 import { getIntroElapsed, smoothstep } from '../../utils/introTimeline';
 
-const BULB_COUNT = 60;
-const SPIRAL_TURNS = 5.75;
-const START_Y = 0.86;
-const END_Y = 4.52;
+const BULB_COUNT = 112;
+const SPIRAL_TURNS = 7.25;
+const START_Y = 0.82;
+const END_Y = 4.62;
+
+/**
+ * Classic warm-incandescent C7 Christmas jewel bulb hues (linear HDR ratios > 1.0 so ACES + Selective Bloom
+ * produce a creamy incandescent filament core surrounded by rich festive color halos).
+ */
+const CLASSIC_CHRISTMAS_BULB_RGB: ReadonlyArray<[number, number, number]> = [
+  [1.18, 0.19, 0.14], // Rojo Rubí Navideño
+  [1.15, 0.84, 0.28], // Oro Cálido Incandescente
+  [0.14, 1.06, 0.38], // Verde Pino Esmeralda
+  [0.24, 0.62, 1.22], // Azul Zafiro Invernal
+  [1.18, 0.52, 0.13], // Ámbar Mandarina
+];
 
 interface BulbPlacement {
   position: THREE.Vector3;
   socketPosition: THREE.Vector3;
   quaternion: THREE.Quaternion;
   normalizedY: number;
+  colorIndex: number;
+  channel: number;
   freqA: number;
   freqB: number;
   phaseA: number;
   phaseB: number;
 }
 
+/**
+ * Sculpted C7 Flame-Tipped Christmas Light Bulb (LatheGeometry):
+ * Neck at y = 0 -> plump rounded glass belly -> classic tapered C7 candle tip at y = 0.062.
+ */
+function createC7ChristmasBulbGeometry(): THREE.LatheGeometry {
+  const pts: THREE.Vector2[] = [
+    new THREE.Vector2(0.009, -0.002),
+    new THREE.Vector2(0.013, 0.006),
+    new THREE.Vector2(0.021, 0.017),
+    new THREE.Vector2(0.023, 0.027),
+    new THREE.Vector2(0.020, 0.038),
+    new THREE.Vector2(0.013, 0.050),
+    new THREE.Vector2(0.005, 0.060),
+    new THREE.Vector2(0.0001, 0.065),
+  ];
+  const geom = new THREE.LatheGeometry(pts, 18);
+  geom.computeVertexNormals();
+  return geom;
+}
+
 export function SpiralGarland() {
   const atmosphere = useSolsticioStore((s) => s.atmosphere);
   const edition = useSolsticioStore((s) => s.edition);
+  const lightsMode = useSolsticioStore((s) => s.lightsMode);
   const pulseTimestamp = useSolsticioStore((s) => s.pulseTimestamp);
   const shakeTimestamp = useSolsticioStore((s) => s.shakeTimestamp);
 
@@ -32,8 +67,8 @@ export function SpiralGarland() {
   const bulbMeshRef = useRef<THREE.InstancedMesh>(null);
 
   const { tubeGeom, bulbGeom, socketGeom, placements } = useMemo(() => {
-    // 1. Helical CatmullRomCurve3 (5.75 turns) hugging the 8 sculptural tiers + organic catenary sag
-    const curveSamples = 260;
+    // 1. Helical CatmullRomCurve3 (7.25 turns) draping in festive catenary swags around the 8 tiers
+    const curveSamples = 320;
     const pts: THREE.Vector3[] = [];
 
     for (let i = 0; i <= curveSamples; i++) {
@@ -41,51 +76,59 @@ export function SpiralGarland() {
       const yBase = THREE.MathUtils.lerp(START_Y, END_Y, t);
       const theta = t * SPIRAL_TURNS * Math.PI * 2;
 
-      // Micro-catenary sag between 8 virtual suspension anchors per revolution
-      const spanPhase = (t * SPIRAL_TURNS * 8) % 1;
-      const catenaryDroop = Math.sin(spanPhase * Math.PI) * 0.026 * (1 - t * 0.45);
+      // Festive catenary swags (9 swags per turn, gently shallower toward the apex)
+      const spanPhase = (t * SPIRAL_TURNS * 9) % 1;
+      const catenaryDroop = Math.sin(spanPhase * Math.PI) * 0.036 * (1 - t * 0.48);
       const y = yBase - catenaryDroop;
 
       const envR = getTreeEnvelopeRadiusAtY(yBase);
-      const r = envR + 0.024 + Math.sin(spanPhase * Math.PI) * 0.008;
+      const r = envR + 0.028 + Math.sin(spanPhase * Math.PI) * 0.012;
 
       pts.push(new THREE.Vector3(Math.cos(theta) * r, y, Math.sin(theta) * r));
     }
 
     const curve = new THREE.CatmullRomCurve3(pts);
-    const tube = new THREE.TubeGeometry(curve, 240, 0.0046, 8, false);
+    const tube = new THREE.TubeGeometry(curve, 300, 0.0055, 8, false);
 
-    // 2. Ovoid bulb geometry + miniature brass socket geometry
-    const bulb = new THREE.SphereGeometry(0.022, 16, 16);
-    bulb.scale(0.85, 1.32, 0.85);
+    // 2. Classic C7 flame-tip Christmas bulb + miniature ribbed socket
+    const bulb = createC7ChristmasBulbGeometry();
+    const socket = new THREE.CylinderGeometry(0.0105, 0.012, 0.02, 12);
 
-    const socket = new THREE.CylinderGeometry(0.009, 0.011, 0.018, 12);
-
-    // 3. Precompute 60 exact bulb & socket transforms hanging outward/downward from the spiral cable
+    // 3. Precompute 112 C7 Christmas bulbs alternating outward/upward & outward/downward along the cord
     const list: BulbPlacement[] = [];
     const up = new THREE.Vector3(0, 1, 0);
 
     for (let i = 0; i < BULB_COUNT; i++) {
-      const u = (i + 0.4) / BULB_COUNT;
+      const u = (i + 0.45) / BULB_COUNT;
       const cablePt = curve.getPointAt(u);
+      const tangent = curve.getTangentAt(u);
       const radialOut = new THREE.Vector3(cablePt.x, 0, cablePt.z).normalize();
-      // Gently angled outward & downward like real studio miniature filament drops
-      const hangDir = radialOut.clone().multiplyScalar(0.55).add(new THREE.Vector3(0, -0.84, 0)).normalize();
 
-      const socketPos = cablePt.clone().addScaledVector(hangDir, 0.009);
-      const bulbPos = cablePt.clone().addScaledVector(hangDir, 0.03);
+      // Alternate slight upward/outward festive tilt like real clipped Christmas string lights
+      const tiltY = i % 2 === 0 ? 0.34 : -0.42;
+      const sideJitter = ((i % 3) - 1) * 0.16;
+      const pointDir = radialOut
+        .clone()
+        .multiplyScalar(0.86)
+        .add(new THREE.Vector3(0, tiltY, 0))
+        .addScaledVector(tangent, sideJitter)
+        .normalize();
 
-      const quat = new THREE.Quaternion().setFromUnitVectors(up, hangDir.clone().negate());
+      const socketPos = cablePt.clone().addScaledVector(pointDir, 0.01);
+      const bulbPos = cablePt.clone().addScaledVector(pointDir, 0.019);
+      const quat = new THREE.Quaternion().setFromUnitVectors(up, pointDir);
 
       list.push({
         position: bulbPos,
         socketPosition: socketPos,
         quaternion: quat,
         normalizedY: u,
-        freqA: 1.5 + ((i * 7) % 11) * 0.24,
-        freqB: 3.1 + ((i * 13) % 9) * 0.37,
-        phaseA: i * 0.71,
-        phaseB: i * 1.93,
+        colorIndex: i % CLASSIC_CHRISTMAS_BULB_RGB.length,
+        channel: i % 2,
+        freqA: 1.45 + ((i * 7) % 11) * 0.21,
+        freqB: 2.85 + ((i * 13) % 9) * 0.31,
+        phaseA: i * 0.67,
+        phaseB: i * 1.83,
       });
     }
 
@@ -112,7 +155,6 @@ export function SpiralGarland() {
     }
 
     if (bulbMeshRef.current) {
-      // Start all 60 bulbs dark at t = 0 so the golden wave ignites them cleanly from bottom to top
       const darkInitColor = new THREE.Color(0, 0, 0);
       placements.forEach((p, idx) => {
         dummy.position.copy(p.position);
@@ -157,54 +199,64 @@ export function SpiralGarland() {
 
     if (!bulbMeshRef.current) return;
 
-    // Base HDR intensity adapted to atmosphere so Selective Bloom (>1.0) gleams cleanly without blowing out tiers
+    // Base HDR intensity adapted to atmosphere so Selective Bloom (>1.0) gleams richly
     const atmoBaseHdr =
-      atmosphere === 'solsticio' ? 1.68 : atmosphere === 'ocaso' ? 1.38 : 1.08;
+      atmosphere === 'solsticio' ? 1.62 : atmosphere === 'ocaso' ? 1.36 : 1.12;
 
-    // Warm filament color palette (warmer ember-gold in Obsidiana, warm champagne in Gres/Cristal)
-    const baseR = 1.0;
-    const baseG = edition === 'obsidiana' ? 0.72 : 0.83;
-    const baseB = edition === 'obsidiana' ? 0.36 : 0.52;
+    const isMulticolor = lightsMode === 'navidenas';
+    const warmR = 1.05;
+    const warmG = edition === 'obsidiana' ? 0.74 : 0.84;
+    const warmB = edition === 'obsidiana' ? 0.38 : 0.50;
 
     for (let i = 0; i < BULB_COUNT; i++) {
       const p = placements[i];
 
-      // 1. Opening Golden Light Wave: ascends from bulb 0 (t=0.06s) -> bulb 59 (t=1.42s) to ignite the PrismStar
+      // 1. Opening Light Wave: ascends from bulb 0 (t=0.06s) -> bulb 111 (t=1.42s)
       const ignitionDelay = 0.06 + (i / (BULB_COUNT - 1)) * 1.36;
       const ceremonyProgress = smoothstep(ignitionDelay, ignitionDelay + 0.18, sinceLoad);
       const waveLocal = (sinceLoad - ignitionDelay) / 0.34;
       const ceremonyFlash =
-        waveLocal > 0 && waveLocal < 1
-          ? Math.sin(waveLocal * Math.PI) * 2.25
-          : 0;
+        waveLocal > 0 && waveLocal < 1 ? Math.sin(waveLocal * Math.PI) * 2.15 : 0;
 
-      // 2. Multi-harmonic organic filament shimmer
+      // 2. Classic alternating 2-channel Christmas twinkle + organic filament shimmer
+      const channelCadence = isMulticolor
+        ? 0.92 + 0.22 * Math.sin(elapsedClock * 2.15 + p.channel * Math.PI)
+        : 1.0;
       const twinkle =
-        0.86 +
-        0.11 * Math.sin(elapsedClock * p.freqA + p.phaseA) +
-        0.07 * Math.cos(elapsedClock * p.freqB + p.phaseB);
+        channelCadence *
+        (0.88 +
+          0.10 * Math.sin(elapsedClock * p.freqA + p.phaseA) +
+          0.06 * Math.cos(elapsedClock * p.freqB + p.phaseB));
 
-      // 3. Vertical HDR transformation wave when changing Edition or Shaking the tree
+      // 3. Vertical HDR transformation wave when changing Edition, Lights Mode, or Shaking
       let pulseBoost = 0;
       if (sincePulse < 1.65) {
-        const waveCenter = sincePulse * 0.88; // sweeps 0..1 vertically in ~1.1s
+        const waveCenter = sincePulse * 0.88;
         const distToWave = Math.abs(p.normalizedY - waveCenter);
         const waveEnvelope = Math.max(0, 1 - distToWave * 4.2);
-        pulseBoost = waveEnvelope * Math.exp(-0.7 * sincePulse) * 2.85;
+        pulseBoost = waveEnvelope * Math.exp(-0.7 * sincePulse) * 2.55;
+      }
+
+      let baseR = warmR;
+      let baseG = warmG;
+      let baseB = warmB;
+      if (isMulticolor) {
+        const rgb = CLASSIC_CHRISTMAS_BULB_RGB[p.colorIndex];
+        baseR = rgb[0];
+        baseG = rgb[1];
+        baseB = rgb[2];
       }
 
       const steadyHdr = ceremonyProgress * (atmoBaseHdr * twinkle + pulseBoost);
-      // Molten 24k gold tint on the ascending wave crest
       const rHdr = baseR * steadyHdr + 1.0 * ceremonyFlash;
-      const gHdr = baseG * steadyHdr + 0.82 * ceremonyFlash;
-      const bHdr = baseB * steadyHdr + 0.36 * ceremonyFlash;
+      const gHdr = baseG * steadyHdr + 0.84 * ceremonyFlash;
+      const bHdr = baseB * steadyHdr + 0.42 * ceremonyFlash;
 
       tempColor.setRGB(rHdr, gHdr, bHdr);
       bulbMeshRef.current.setColorAt(i, tempColor);
 
-      // Tactile bulb bloom scale as the golden crest ignites each filament
       const baseScale = THREE.MathUtils.lerp(0.76, 1.0, ceremonyProgress);
-      const scalePop = baseScale + Math.min(0.36, (ceremonyFlash + pulseBoost) * 0.11);
+      const scalePop = baseScale + Math.min(0.28, (ceremonyFlash + pulseBoost) * 0.09);
       dummyObj.position.copy(p.position);
       dummyObj.quaternion.copy(p.quaternion);
       dummyObj.scale.setScalar(scalePop);
@@ -218,23 +270,23 @@ export function SpiralGarland() {
     }
   });
 
+  const cordColor =
+    edition === 'obsidiana' ? '#5e4b2b' : lightsMode === 'navidenas' ? '#1c3326' : '#4a4133';
+  const socketColor = lightsMode === 'navidenas' && edition !== 'obsidiana' ? '#244030' : '#cfa95e';
+
   return (
-    <group ref={groupRef}>
-      {/* Fine Twisted Metallic Spiral Cable */}
+    <group ref={groupRef} visible={lightsMode !== 'apagadas'}>
+      {/* Twisted Christmas String-Light Cord */}
       <mesh geometry={tubeGeom}>
-        <meshStandardMaterial
-          color={edition === 'obsidiana' ? '#b8944f' : '#574c3b'}
-          metalness={0.82}
-          roughness={0.34}
-        />
+        <meshStandardMaterial color={cordColor} metalness={0.45} roughness={0.52} />
       </mesh>
 
-      {/* 60 Brushed Brass Miniature Sockets */}
+      {/* 112 Miniature C7 Christmas Sockets */}
       <instancedMesh ref={socketMeshRef} args={[socketGeom, undefined, BULB_COUNT]}>
-        <meshStandardMaterial color="#d8b56d" metalness={0.94} roughness={0.22} />
+        <meshStandardMaterial color={socketColor} metalness={0.62} roughness={0.36} />
       </instancedMesh>
 
-      {/* 60 HDR Ovoid Filament Bulbs (toneMapped={false} for crisp selective ACES bloom) */}
+      {/* 112 HDR C7 Flame-Tipped Christmas Bulbs (toneMapped={false} for selective bloom) */}
       <instancedMesh ref={bulbMeshRef} args={[bulbGeom, undefined, BULB_COUNT]}>
         <meshBasicMaterial toneMapped={false} />
       </instancedMesh>

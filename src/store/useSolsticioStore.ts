@@ -3,21 +3,30 @@ import { persist } from 'zustand/middleware';
 import {
   DB_TO_EDITION,
   EDITION_TO_DB,
+  TREE_GLAZE_PALETTE,
   type AtmosphereMode,
   type AuthUserProfile,
   type DbTreeEdition,
+  type BowStyle,
   type GiftArchetype,
+  type GiftCharm,
   type GiftItem,
+  type GiftPattern,
+  type RibbonStyle,
   type PendingGiftItem,
   type PrivacyMode,
   type TreeEdition,
+  type TreeLightsMode,
+  type TreeOrnamentsStyle,
   type TreeRecord,
+  type TreeTopperType,
   type VipInviteRecord,
   type WaxSealId,
 } from '../types/solsticio';
 import { computeGiftDropSpawn } from '../utils/treeMath';
 import { isSupabaseConfigured, maskEmailAddress, supabase } from '../lib/supabase';
 import {
+  buildTreeShareUrl,
   generateVipToken,
   hashSecretAnswerSha256,
   isTreeTimeLocked,
@@ -25,6 +34,7 @@ import {
   sanitizeGiftMessage,
   slugifyTreeName,
 } from '../utils/moderationUtils';
+import { giftLookOf } from '../utils/giftLook';
 
 export const DEMO_OWNER_PROFILE: AuthUserProfile = {
   id: 'demo-owner-01',
@@ -222,6 +232,10 @@ export interface SubmitGiftInput {
   seal: WaxSealId;
   bodyColor: string;
   accentColor: string;
+  pattern?: GiftPattern;
+  ribbonStyle?: RibbonStyle;
+  bowStyle?: BowStyle;
+  charm?: GiftCharm;
   secretAnswer?: string;
   vipToken?: string;
 }
@@ -237,17 +251,26 @@ export interface TreeConfigInput {
   ownerName?: string;
   edition: TreeEdition;
   atmosphere: AtmosphereMode;
+  glazeColor?: string;
+  topper?: TreeTopperType;
+  lightsMode?: TreeLightsMode;
+  ornamentsStyle?: TreeOrnamentsStyle;
   unlockAt: string | null;
   privacyMode: PrivacyMode;
   secretQuestion?: string;
   secretAnswerPlain?: string;
   requireApproval: boolean;
   createNew?: boolean;
+  keepModalOpen?: boolean;
 }
 
 interface SolsticioState {
   atmosphere: AtmosphereMode;
   edition: TreeEdition;
+  glazeColor: string;
+  topper: TreeTopperType;
+  lightsMode: TreeLightsMode;
+  ornamentsStyle: TreeOrnamentsStyle;
   snowEnabled: boolean;
   ambientMusicEnabled: boolean;
   muted: boolean;
@@ -268,6 +291,7 @@ interface SolsticioState {
   isLeaveGiftOpen: boolean;
   isOwnerInboxOpen: boolean;
   isCreateTreeOpen: boolean;
+  isHowItWorksOpen: boolean;
 
   shakeTimestamp: number;
   pulseTimestamp: number;
@@ -275,6 +299,11 @@ interface SolsticioState {
 
   setAtmosphere: (mode: AtmosphereMode) => void;
   setEdition: (edition: TreeEdition) => void;
+  setGlazeColor: (hex: string) => void;
+  setTopper: (topper: TreeTopperType) => void;
+  setLightsMode: (mode: TreeLightsMode) => void;
+  setOrnamentsStyle: (style: TreeOrnamentsStyle) => void;
+  toggleLightsMode: () => void;
   toggleSnow: () => void;
   setAmbientMusicEnabled: (enabled: boolean) => void;
   toggleMuted: () => void;
@@ -300,6 +329,7 @@ interface SolsticioState {
   setLeaveGiftOpen: (open: boolean) => void;
   setOwnerInboxOpen: (open: boolean) => void;
   setCreateTreeOpen: (open: boolean) => void;
+  setHowItWorksOpen: (open: boolean) => void;
 
   submitGift: (input: SubmitGiftInput) => Promise<SubmitGiftResult>;
   approvePendingGift: (giftId: string) => Promise<{ ok: boolean; error?: string }>;
@@ -322,6 +352,10 @@ export const useSolsticioStore = create<SolsticioState>()(
     (set, get) => ({
       atmosphere: 'solsticio',
       edition: 'gres',
+      glazeColor: TREE_GLAZE_PALETTE[0].baseHex,
+      topper: 'estrella',
+      lightsMode: 'navidenas',
+      ornamentsStyle: 'cristal',
       snowEnabled: true,
       ambientMusicEnabled: false,
       muted: false,
@@ -343,6 +377,7 @@ export const useSolsticioStore = create<SolsticioState>()(
       isLeaveGiftOpen: false,
       isOwnerInboxOpen: false,
       isCreateTreeOpen: false,
+      isHowItWorksOpen: false,
 
       shakeTimestamp: 0,
       pulseTimestamp: 0,
@@ -382,6 +417,71 @@ export const useSolsticioStore = create<SolsticioState>()(
         }
       },
 
+      setGlazeColor: (glazeColor) => {
+        set((s) => ({
+          glazeColor,
+          activeTree: { ...s.activeTree, glazeColor },
+          pulseTimestamp: performance.now(),
+        }));
+        const { activeTree, authUser } = get();
+        if (isSupabaseConfigured && supabase && authUser && authUser.id === activeTree.ownerId) {
+          void supabase.from('trees').update({ glaze_color: glazeColor }).eq('id', activeTree.id);
+        }
+      },
+
+      setTopper: (topper) => {
+        set((s) => ({
+          topper,
+          activeTree: { ...s.activeTree, topper },
+          pulseTimestamp: performance.now(),
+        }));
+        const { activeTree, authUser } = get();
+        if (isSupabaseConfigured && supabase && authUser && authUser.id === activeTree.ownerId) {
+          void supabase.from('trees').update({ topper }).eq('id', activeTree.id);
+        }
+      },
+
+      setLightsMode: (lightsMode) => {
+        set((s) => ({
+          lightsMode,
+          activeTree: { ...s.activeTree, lightsMode },
+          pulseTimestamp: performance.now(),
+        }));
+        const { activeTree, authUser } = get();
+        if (isSupabaseConfigured && supabase && authUser && authUser.id === activeTree.ownerId) {
+          void supabase.from('trees').update({ lights_mode: lightsMode }).eq('id', activeTree.id);
+        }
+      },
+
+      setOrnamentsStyle: (ornamentsStyle) => {
+        set((s) => ({
+          ornamentsStyle,
+          activeTree: { ...s.activeTree, ornamentsStyle },
+          pulseTimestamp: performance.now(),
+        }));
+        const { activeTree, authUser } = get();
+        if (isSupabaseConfigured && supabase && authUser && authUser.id === activeTree.ownerId) {
+          void supabase
+            .from('trees')
+            .update({ ornaments_style: ornamentsStyle })
+            .eq('id', activeTree.id);
+        }
+      },
+
+      toggleLightsMode: () =>
+        set((s) => {
+          const next: TreeLightsMode =
+            s.lightsMode === 'navidenas'
+              ? 'calidas'
+              : s.lightsMode === 'calidas'
+                ? 'apagadas'
+                : 'navidenas';
+          return {
+            lightsMode: next,
+            activeTree: { ...s.activeTree, lightsMode: next },
+            pulseTimestamp: performance.now(),
+          };
+        }),
       toggleSnow: () => set((s) => ({ snowEnabled: !s.snowEnabled })),
       setAmbientMusicEnabled: (ambientMusicEnabled) => set({ ambientMusicEnabled }),
       toggleMuted: () => set((s) => ({ muted: !s.muted })),
@@ -427,15 +527,19 @@ export const useSolsticioStore = create<SolsticioState>()(
       },
 
       setActiveTreeFromBackend: (tree, approvedGifts, pendingGifts = [], invites = []) => {
-        set({
+        set((s) => ({
           activeTree: tree,
           edition: DB_TO_EDITION[tree.edition] ?? 'gres',
           atmosphere: tree.atmosphere ?? 'solsticio',
+          glazeColor: tree.glazeColor ?? s.glazeColor,
+          topper: tree.topper ?? s.topper,
+          lightsMode: tree.lightsMode ?? s.lightsMode,
+          ornamentsStyle: tree.ornamentsStyle ?? s.ornamentsStyle,
           gifts: approvedGifts,
           pendingGifts,
           vipInvites: invites,
           selectedGiftId: null,
-        });
+        }));
       },
 
       setIsLoadingTree: (isLoadingTree) => set({ isLoadingTree }),
@@ -463,6 +567,7 @@ export const useSolsticioStore = create<SolsticioState>()(
           selectedGiftId: isLeaveGiftOpen ? null : s.selectedGiftId,
           isOwnerInboxOpen: isLeaveGiftOpen ? false : s.isOwnerInboxOpen,
           isCreateTreeOpen: isLeaveGiftOpen ? false : s.isCreateTreeOpen,
+          isHowItWorksOpen: isLeaveGiftOpen ? false : s.isHowItWorksOpen,
         })),
 
       setOwnerInboxOpen: (isOwnerInboxOpen) =>
@@ -471,6 +576,7 @@ export const useSolsticioStore = create<SolsticioState>()(
           selectedGiftId: isOwnerInboxOpen ? null : s.selectedGiftId,
           isLeaveGiftOpen: isOwnerInboxOpen ? false : s.isLeaveGiftOpen,
           isCreateTreeOpen: isOwnerInboxOpen ? false : s.isCreateTreeOpen,
+          isHowItWorksOpen: isOwnerInboxOpen ? false : s.isHowItWorksOpen,
         })),
 
       setCreateTreeOpen: (isCreateTreeOpen) =>
@@ -479,6 +585,16 @@ export const useSolsticioStore = create<SolsticioState>()(
           selectedGiftId: isCreateTreeOpen ? null : s.selectedGiftId,
           isLeaveGiftOpen: isCreateTreeOpen ? false : s.isLeaveGiftOpen,
           isOwnerInboxOpen: isCreateTreeOpen ? false : s.isOwnerInboxOpen,
+          isHowItWorksOpen: isCreateTreeOpen ? false : s.isHowItWorksOpen,
+        })),
+
+      setHowItWorksOpen: (isHowItWorksOpen) =>
+        set((s) => ({
+          isHowItWorksOpen,
+          selectedGiftId: isHowItWorksOpen ? null : s.selectedGiftId,
+          isLeaveGiftOpen: isHowItWorksOpen ? false : s.isLeaveGiftOpen,
+          isOwnerInboxOpen: isHowItWorksOpen ? false : s.isOwnerInboxOpen,
+          isCreateTreeOpen: isHowItWorksOpen ? false : s.isCreateTreeOpen,
         })),
 
       submitGift: async (input) => {
@@ -510,6 +626,10 @@ export const useSolsticioStore = create<SolsticioState>()(
               seal: input.seal,
               boxColor: input.bodyColor,
               ribbonColor: input.accentColor,
+              pattern: input.pattern,
+              ribbonStyle: input.ribbonStyle,
+              bowStyle: input.bowStyle,
+              charm: input.charm,
               secretAnswer: input.secretAnswer ?? '',
               vipToken: effectiveVipToken,
             },
@@ -540,7 +660,6 @@ export const useSolsticioStore = create<SolsticioState>()(
               id: g.id,
               treeId: g.tree_id,
               senderUserId: g.sender_user_id,
-              archetype: g.archetype,
               sender: g.sender_name,
               senderAvatar: g.sender_avatar,
               senderEmailMasked: g.sender_email_masked,
@@ -549,9 +668,16 @@ export const useSolsticioStore = create<SolsticioState>()(
               unlockAt: activeTree.unlockAt,
               aiVerified: Boolean(g.ai_verified),
               status: 'approved',
-              seal: g.seal,
-              bodyColor: g.box_color,
-              accentColor: g.ribbon_color,
+              ...giftLookOf({
+                archetype: g.archetype,
+                seal: g.seal,
+                bodyColor: g.box_color,
+                accentColor: g.ribbon_color,
+                pattern: g.pattern,
+                ribbonStyle: g.ribbon_style,
+                bowStyle: g.bow_style,
+                charm: g.charm,
+              }),
               createdAt: g.created_at,
               spawnPosition: [g.spawn_x, 5.6, g.spawn_z],
               spawnRotation: [0.15, g.rotation_y ?? 0, -0.12],
@@ -644,6 +770,10 @@ export const useSolsticioStore = create<SolsticioState>()(
             seal: input.seal,
             bodyColor: input.bodyColor,
             accentColor: input.accentColor,
+            pattern: input.pattern,
+            ribbonStyle: input.ribbonStyle,
+            bowStyle: input.bowStyle,
+            charm: input.charm,
             aiVerified: true,
             spawnX: drop.position[0],
             spawnZ: drop.position[2],
@@ -680,6 +810,10 @@ export const useSolsticioStore = create<SolsticioState>()(
           seal: input.seal,
           bodyColor: input.bodyColor,
           accentColor: input.accentColor,
+          pattern: input.pattern,
+          ribbonStyle: input.ribbonStyle,
+          bowStyle: input.bowStyle,
+          charm: input.charm,
           createdAt: nowIso,
           spawnPosition: drop.position,
           spawnRotation: drop.rotation,
@@ -746,6 +880,10 @@ export const useSolsticioStore = create<SolsticioState>()(
             seal: target.seal,
             bodyColor: target.bodyColor,
             accentColor: target.accentColor,
+            pattern: target.pattern,
+            ribbonStyle: target.ribbonStyle,
+            bowStyle: target.bowStyle,
+            charm: target.charm,
             createdAt: target.createdAt,
             spawnPosition: [target.spawnX, 5.6, target.spawnZ],
             spawnRotation: [0.18, target.rotationY, -0.15],
@@ -780,6 +918,10 @@ export const useSolsticioStore = create<SolsticioState>()(
           seal: target.seal,
           bodyColor: target.bodyColor,
           accentColor: target.accentColor,
+          pattern: target.pattern,
+          ribbonStyle: target.ribbonStyle,
+          bowStyle: target.bowStyle,
+          charm: target.charm,
           createdAt: target.createdAt,
           spawnPosition: [target.spawnX, 5.6, target.spawnZ],
           spawnRotation: [0.18, target.rotationY, -0.15],
@@ -883,9 +1025,7 @@ export const useSolsticioStore = create<SolsticioState>()(
           set((s) => ({ vipInvites: [record, ...s.vipInvites] }));
         }
 
-        const url = `${window.location.origin}${window.location.pathname}?tree=${encodeURIComponent(
-          activeTree.slug
-        )}&vip=${encodeURIComponent(token)}`;
+        const url = buildTreeShareUrl(activeTree.slug, token);
         return { ok: true, url, token };
       },
 
@@ -919,6 +1059,11 @@ export const useSolsticioStore = create<SolsticioState>()(
         const desiredSlug = slugifyTreeName(
           config.slug || config.ownerName || authUser.name
         );
+        const nextGlaze = config.glazeColor ?? get().glazeColor;
+        const nextTopper = config.topper ?? get().topper;
+        const nextLights = config.lightsMode ?? get().lightsMode;
+        const nextOrnaments = config.ornamentsStyle ?? get().ornamentsStyle;
+        const shouldClose = !config.keepModalOpen;
 
         if (isSupabaseConfigured && supabase) {
           const isUpdatingOwn =
@@ -928,9 +1073,14 @@ export const useSolsticioStore = create<SolsticioState>()(
             const { data, error } = await supabase
               .from('trees')
               .update({
+                slug: desiredSlug,
                 owner_name: (config.ownerName ?? authUser.name).trim(),
                 edition: dbEdition,
                 atmosphere: config.atmosphere,
+                glaze_color: nextGlaze,
+                topper: nextTopper,
+                lights_mode: nextLights,
+                ornaments_style: nextOrnaments,
                 unlock_at: config.unlockAt,
                 privacy_mode: config.privacyMode,
                 secret_question: cleanQuestion,
@@ -941,7 +1091,7 @@ export const useSolsticioStore = create<SolsticioState>()(
               })
               .eq('id', activeTree.id)
               .select(
-                'id, slug, owner_id, owner_name, edition, atmosphere, unlock_at, privacy_mode, secret_question, require_approval, created_at'
+                'id, slug, owner_id, owner_name, edition, atmosphere, glaze_color, topper, lights_mode, ornaments_style, unlock_at, privacy_mode, secret_question, require_approval, created_at'
               )
               .single();
 
@@ -956,6 +1106,10 @@ export const useSolsticioStore = create<SolsticioState>()(
               ownerName: data.owner_name,
               edition: data.edition,
               atmosphere: data.atmosphere,
+              glazeColor: data.glaze_color ?? nextGlaze,
+              topper: (data.topper as TreeTopperType) ?? nextTopper,
+              lightsMode: (data.lights_mode as TreeLightsMode) ?? nextLights,
+              ornamentsStyle: (data.ornaments_style as TreeOrnamentsStyle) ?? nextOrnaments,
               unlockAt: data.unlock_at,
               privacyMode: data.privacy_mode,
               secretQuestion: data.secret_question,
@@ -964,11 +1118,17 @@ export const useSolsticioStore = create<SolsticioState>()(
               createdAt: data.created_at,
             };
 
+            window.history.replaceState({}, '', `/t/${encodeURIComponent(updatedTree.slug)}`);
+
             set({
               activeTree: updatedTree,
               edition: config.edition,
               atmosphere: config.atmosphere,
-              isCreateTreeOpen: false,
+              glazeColor: nextGlaze,
+              topper: nextTopper,
+              lightsMode: nextLights,
+              ornamentsStyle: nextOrnaments,
+              ...(shouldClose ? { isCreateTreeOpen: false } : {}),
             });
             return { ok: true, slug: updatedTree.slug };
           }
@@ -982,6 +1142,10 @@ export const useSolsticioStore = create<SolsticioState>()(
               owner_name: (config.ownerName ?? authUser.name).trim(),
               edition: dbEdition,
               atmosphere: config.atmosphere,
+              glaze_color: nextGlaze,
+              topper: nextTopper,
+              lights_mode: nextLights,
+              ornaments_style: nextOrnaments,
               unlock_at: config.unlockAt,
               privacy_mode: config.privacyMode,
               secret_question: cleanQuestion,
@@ -989,13 +1153,13 @@ export const useSolsticioStore = create<SolsticioState>()(
               require_approval: config.requireApproval,
             })
             .select(
-              'id, slug, owner_id, owner_name, edition, atmosphere, unlock_at, privacy_mode, secret_question, require_approval, created_at'
+              'id, slug, owner_id, owner_name, edition, atmosphere, glaze_color, topper, lights_mode, ornaments_style, unlock_at, privacy_mode, secret_question, require_approval, created_at'
             )
             .single();
 
           if (error || !data) {
             const msg = error?.message?.includes('duplicate')
-              ? 'Ese identificador URL ya existe; elige otro slug.'
+              ? 'Ese enlace ya está ocupado; prueba agregando un número o apellido.'
               : (error?.message ?? 'No se pudo crear el árbol.');
             return { ok: false, error: msg };
           }
@@ -1007,6 +1171,10 @@ export const useSolsticioStore = create<SolsticioState>()(
             ownerName: data.owner_name,
             edition: data.edition,
             atmosphere: data.atmosphere,
+            glazeColor: data.glaze_color ?? nextGlaze,
+            topper: (data.topper as TreeTopperType) ?? nextTopper,
+            lightsMode: (data.lights_mode as TreeLightsMode) ?? nextLights,
+            ornamentsStyle: (data.ornaments_style as TreeOrnamentsStyle) ?? nextOrnaments,
             unlockAt: data.unlock_at,
             privacyMode: data.privacy_mode,
             secretQuestion: data.secret_question,
@@ -1015,19 +1183,20 @@ export const useSolsticioStore = create<SolsticioState>()(
             createdAt: data.created_at,
           };
 
-          const nextUrl = `${window.location.pathname}?tree=${encodeURIComponent(
-            createdTree.slug
-          )}`;
-          window.history.replaceState({}, '', nextUrl);
+          window.history.replaceState({}, '', `/t/${encodeURIComponent(createdTree.slug)}`);
 
           set({
             activeTree: createdTree,
             edition: config.edition,
             atmosphere: config.atmosphere,
+            glazeColor: nextGlaze,
+            topper: nextTopper,
+            lightsMode: nextLights,
+            ornamentsStyle: nextOrnaments,
             gifts: [],
             pendingGifts: [],
             vipInvites: [],
-            isCreateTreeOpen: false,
+            ...(shouldClose ? { isCreateTreeOpen: false } : {}),
           });
           return { ok: true, slug: createdTree.slug };
         }
@@ -1041,6 +1210,10 @@ export const useSolsticioStore = create<SolsticioState>()(
           ownerName: (config.ownerName ?? authUser.name).trim(),
           edition: dbEdition,
           atmosphere: config.atmosphere,
+          glazeColor: nextGlaze,
+          topper: nextTopper,
+          lightsMode: nextLights,
+          ornamentsStyle: nextOrnaments,
           unlockAt: config.unlockAt,
           privacyMode: config.privacyMode,
           secretQuestion: cleanQuestion,
@@ -1049,16 +1222,16 @@ export const useSolsticioStore = create<SolsticioState>()(
           createdAt: config.createNew ? new Date().toISOString() : activeTree.createdAt,
         };
 
-        const nextUrl = `${window.location.pathname}?tree=${encodeURIComponent(
-          updatedTree.slug
-        )}`;
-        window.history.replaceState({}, '', nextUrl);
+        window.history.replaceState({}, '', `/t/${encodeURIComponent(updatedTree.slug)}`);
 
         set((s) => ({
           activeTree: updatedTree,
           edition: config.edition,
           atmosphere: config.atmosphere,
-          // Seal or unseal messages dynamically according to `unlockAt`!
+          glazeColor: nextGlaze,
+          topper: nextTopper,
+          lightsMode: nextLights,
+          ornamentsStyle: nextOrnaments,
           gifts: config.createNew
             ? []
             : s.gifts.map((g) => ({
@@ -1069,7 +1242,7 @@ export const useSolsticioStore = create<SolsticioState>()(
               })),
           pendingGifts: config.createNew ? [] : s.pendingGifts,
           vipInvites: config.createNew ? [] : s.vipInvites,
-          isCreateTreeOpen: false,
+          ...(shouldClose ? { isCreateTreeOpen: false } : {}),
         }));
 
         return { ok: true, slug: updatedTree.slug };
@@ -1176,6 +1349,10 @@ export const useSolsticioStore = create<SolsticioState>()(
       partialize: (state) => ({
         atmosphere: state.atmosphere,
         edition: state.edition,
+        glazeColor: state.glazeColor,
+        topper: state.topper,
+        lightsMode: state.lightsMode,
+        ornamentsStyle: state.ornamentsStyle,
         snowEnabled: state.snowEnabled,
         activeTree: state.activeTree,
         demoVaultMessages: state.demoVaultMessages,

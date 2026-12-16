@@ -15,6 +15,7 @@ import { toast } from 'sonner';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
 import {
   DB_TO_EDITION,
+  GIFT_ARCHETYPE_META,
   PRIVACY_MODE_META,
   WAX_SEALS,
   type PrivacyMode,
@@ -159,7 +160,7 @@ export function OwnerInboxModal() {
   };
 
   const archetypeLabel = (a: string) =>
-    a === 'orb' ? 'Orbe de Cristal' : a === 'hatbox' ? 'Sombrerera Maison' : 'Caja Atelier';
+    GIFT_ARCHETYPE_META[a as keyof typeof GIFT_ARCHETYPE_META]?.cardLabel ?? 'Pieza';
 
   return (
     <AnimatePresence>

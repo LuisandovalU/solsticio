@@ -172,25 +172,30 @@ export interface OrnamentAnchor {
 }
 
 /**
- * Generates 30 metallic & enameled spherical baubles distributed via the Golden Angle
- * tucked delicately beneath the beveled lips of tiers 0..6.
+ * Generates 48 glossy spherical Christmas baubles distributed via the Golden Angle
+ * hanging proudly along the outer beveled rims of tiers 0..6 so they read clearly all around the silhouette.
  */
-export function generateGoldenAngleOrnaments(count = 30): OrnamentAnchor[] {
+export function generateGoldenAngleOrnaments(count = 48): OrnamentAnchor[] {
   const anchors: OrnamentAnchor[] = [];
   const goldenAngle = Math.PI * (3 - Math.sqrt(5)); // ~2.39996 rad
 
   for (let i = 0; i < count; i++) {
-    // Weight slightly more ornaments on lower, wider tiers (0..6)
+    // Weight slightly more baubles on lower, wider tiers (0..6)
     const normalized = i / count;
-    const tierFloat = Math.pow(normalized, 1.12) * 6.99;
+    const tierFloat = Math.pow(normalized, 1.08) * 6.99;
     const tierIndex = Math.min(6, Math.floor(tierFloat));
     const tier = TREE_TIERS[tierIndex];
 
-    const theta = i * goldenAngle + tierIndex * 0.47;
-    const baubleRadius = THREE.MathUtils.lerp(0.078, 0.052, tierIndex / 6);
-    const radialPos = tier.bottomR - 0.085;
-    const lipUnderY = tier.baseY - tier.lipDrop * 0.55;
-    const centerY = lipUnderY - baubleRadius - 0.026;
+    const theta = i * goldenAngle + tierIndex * 0.53;
+    const baseRadius = THREE.MathUtils.lerp(0.096, 0.060, tierIndex / 6);
+    const sizeVariation = 0.92 + (i % 3) * 0.07;
+    const baubleRadius = baseRadius * sizeVariation;
+
+    // Position near the outer beveled rim so spherical baubles catch light & stand out in silhouette
+    const radialPos = tier.bottomR - 0.036;
+    const lipUnderY = tier.baseY - tier.lipDrop * 0.48;
+    const wireDrop = 0.024 + (i % 2) * 0.012;
+    const centerY = lipUnderY - baubleRadius - wireDrop;
 
     const x = Math.cos(theta) * radialPos;
     const z = Math.sin(theta) * radialPos;
@@ -201,7 +206,7 @@ export function generateGoldenAngleOrnaments(count = 30): OrnamentAnchor[] {
       position: [x, centerY, z],
       capY: lipUnderY,
       radius: baubleRadius,
-      finishIndex: i % 5,
+      finishIndex: i % 6,
     });
   }
 

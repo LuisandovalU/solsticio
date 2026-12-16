@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html, Sparkles } from '@react-three/drei';
 import {
@@ -10,7 +10,8 @@ import {
 } from '@react-three/rapier';
 import * as THREE from 'three';
 import { WAX_SEALS, type GiftItem } from '../../types/solsticio';
-import { getCottonPaperTextures } from '../../utils/proceduralTextures';
+import { giftLookOf } from '../../utils/giftLook';
+import { GiftSculpture } from './GiftSculpture';
 import {
   flipGiftInAir,
   nudgeSingleGift,
@@ -22,101 +23,6 @@ import { evaluateElasticSpring, getIntroElapsed } from '../../utils/introTimelin
 
 interface PhysicsGiftProps {
   gift: GiftItem;
-}
-
-/**
- * 3D Double-Loop Toroidal Satin Bow + Center Knot + Ivory Paper Gift Tag
- */
-function LuxuryBowAndTag({
-  accentColor,
-  yOffset,
-}: {
-  accentColor: string;
-  yOffset: number;
-}) {
-  return (
-    <group position={[0, yOffset, 0]}>
-      {/* Center Satin Knot */}
-      <mesh position={[0, 0.016, 0]} castShadow>
-        <sphereGeometry args={[0.022, 16, 16]} />
-        <meshPhysicalMaterial
-          color={accentColor}
-          roughness={0.26}
-          metalness={0.22}
-          sheen={0.85}
-          sheenRoughness={0.25}
-          clearcoat={0.35}
-        />
-      </mesh>
-
-      {/* Left Toroidal Loop */}
-      <mesh
-        position={[-0.042, 0.026, 0]}
-        rotation={[0.25, 0.22, 0.48]}
-        scale={[1.25, 0.75, 0.82]}
-        castShadow
-      >
-        <torusGeometry args={[0.032, 0.0095, 12, 32]} />
-        <meshPhysicalMaterial
-          color={accentColor}
-          roughness={0.26}
-          metalness={0.22}
-          sheen={0.85}
-          clearcoat={0.35}
-        />
-      </mesh>
-
-      {/* Right Toroidal Loop */}
-      <mesh
-        position={[0.042, 0.026, 0]}
-        rotation={[0.25, -0.22, -0.48]}
-        scale={[1.25, 0.75, 0.82]}
-        castShadow
-      >
-        <torusGeometry args={[0.032, 0.0095, 12, 32]} />
-        <meshPhysicalMaterial
-          color={accentColor}
-          roughness={0.26}
-          metalness={0.22}
-          sheen={0.85}
-          clearcoat={0.35}
-        />
-      </mesh>
-
-      {/* Secondary Cross Loops */}
-      <mesh
-        position={[-0.028, 0.022, 0.028]}
-        rotation={[0.4, -0.65, 0.35]}
-        scale={[1.05, 0.68, 0.75]}
-        castShadow
-      >
-        <torusGeometry args={[0.027, 0.008, 10, 28]} />
-        <meshPhysicalMaterial color={accentColor} roughness={0.28} metalness={0.2} sheen={0.8} />
-      </mesh>
-
-      <mesh
-        position={[0.028, 0.022, -0.028]}
-        rotation={[-0.4, -0.65, -0.35]}
-        scale={[1.05, 0.68, 0.75]}
-        castShadow
-      >
-        <torusGeometry args={[0.027, 0.008, 10, 28]} />
-        <meshPhysicalMaterial color={accentColor} roughness={0.28} metalness={0.2} sheen={0.8} />
-      </mesh>
-
-      {/* Tactile Ivory Cotton Gift Tag with Gold Eyelet */}
-      <group position={[0.068, 0.006, 0.058]} rotation={[0.06, 0.48, 0.04]}>
-        <mesh castShadow>
-          <boxGeometry args={[0.074, 0.0035, 0.042]} />
-          <meshStandardMaterial color="#f6f1e5" roughness={0.78} />
-        </mesh>
-        <mesh position={[-0.026, 0.0025, 0]}>
-          <cylinderGeometry args={[0.0045, 0.0045, 0.002, 12]} />
-          <meshStandardMaterial color="#d4af66" metalness={0.92} roughness={0.2} />
-        </mesh>
-      </group>
-    </group>
-  );
 }
 
 function GiftSurrealAura({
@@ -220,8 +126,6 @@ export function PhysicsGift({ gift }: PhysicsGiftProps) {
   const flipGlowBoostRef = useRef(0);
   const hasLandedRippleRef = useRef(!gift.isFreshDrop);
   const clickTimerRef = useRef<number | null>(null);
-
-  const cottonTex = useMemo(() => getCottonPaperTextures(), []);
 
   useLayoutEffect(() => {
     if (useSolsticioStore.getState().introComplete) return;
@@ -352,7 +256,10 @@ export function PhysicsGift({ gift }: PhysicsGiftProps) {
     const flipBoost = flipGlowBoostRef.current;
 
     if (innerGlowMatRef.current) {
-      const hdr = (gift.archetype === 'orb' ? 1.55 : 0.2) + p * 2.4 + flipBoost * 1.8;
+      const hdr =
+        gift.archetype === 'orb'
+          ? 1.05 + p * 0.7 + flipBoost * 0.9
+          : 0.2 + p * 2.4 + flipBoost * 1.8;
       innerGlowMatRef.current.color.setRGB(1.0 * hdr, 0.82 * hdr, 0.48 * hdr);
     }
   });
@@ -427,218 +334,28 @@ export function PhysicsGift({ gift }: PhysicsGiftProps) {
     }
   };
 
-  // Dimensions per archetype
-  // 1. ATELIER: Square Cotton Box (0.38 x 0.31 x 0.38)
-  if (gift.archetype === 'atelier') {
-    const w = 0.38;
-    const h = 0.30;
-    const lidH = 0.062;
-    const lidW = w + 0.022;
+  const look = giftLookOf(gift);
+  const glass = look.archetype === 'orb';
+  const cylinder =
+    look.archetype === 'hatbox' ||
+    look.archetype === 'bombonera' ||
+    look.archetype === 'prisma';
 
-    return (
-      <RigidBody
-        ref={bodyRef}
-        ccd
-        canSleep={false}
-        position={gift.spawnPosition}
-        rotation={gift.spawnRotation}
-        colliders={false}
-        restitution={0.28}
-        friction={0.76}
-        linearDamping={0.35}
-        angularDamping={0.55}
-        onCollisionEnter={handleCollision}
-      >
-        <CuboidCollider args={[w * 0.5, (h + lidH * 0.5) * 0.5, w * 0.5]} />
-
-        <group
-          ref={levitationGroupRef}
-          onClick={handleClick}
-          onDoubleClick={handleDoubleClick}
-          onPointerOver={handlePointerOver}
-          onPointerOut={handlePointerOut}
-        >
-          <GiftSurrealAura
-            isSelected={isSelected}
-            isHovered={isHovered}
-            gift={gift}
-            pieceNumber={pieceNumber}
-            haloRef={haloMeshRef}
-          />
-          {/* Main Cotton Paper Box Base */}
-          <mesh castShadow receiveShadow position={[0, -0.015, 0]}>
-            <boxGeometry args={[w, h, w]} />
-            <meshPhysicalMaterial
-              color={gift.bodyColor}
-              bumpMap={cottonTex.bumpMap}
-              bumpScale={0.005}
-              roughnessMap={cottonTex.roughnessMap}
-              roughness={0.82}
-              clearcoat={0.06}
-            />
-          </mesh>
-
-          {/* Crossed Vertical Satin Ribbons on Base */}
-          <mesh castShadow position={[0, -0.015, 0]}>
-            <boxGeometry args={[w + 0.005, h + 0.002, 0.044]} />
-            <meshPhysicalMaterial
-              color={gift.accentColor}
-              roughness={0.26}
-              metalness={0.22}
-              sheen={0.85}
-            />
-          </mesh>
-          <mesh castShadow position={[0, -0.015, 0]}>
-            <boxGeometry args={[0.044, h + 0.002, w + 0.005]} />
-            <meshPhysicalMaterial
-              color={gift.accentColor}
-              roughness={0.26}
-              metalness={0.22}
-              sheen={0.85}
-            />
-          </mesh>
-
-          {/* Warm Luminous Interior Core revealed when lid lifts */}
-          <mesh position={[0, h * 0.42, 0]}>
-            <boxGeometry args={[w * 0.82, 0.025, w * 0.82]} />
-            <meshBasicMaterial ref={innerGlowMatRef} color={[0.4, 0.3, 0.15]} toneMapped={false} />
-          </mesh>
-
-          {/* Articulated Spring-Lifted Overhanging Lid + Crossed Ribbon + 3D Bow */}
-          <group ref={lidGroupRef}>
-            <group position={[0, h * 0.5 - 0.005, 0]}>
-              <mesh castShadow receiveShadow>
-                <boxGeometry args={[lidW, lidH, lidW]} />
-                <meshPhysicalMaterial
-                  color={gift.bodyColor}
-                  bumpMap={cottonTex.bumpMap}
-                  bumpScale={0.005}
-                  roughnessMap={cottonTex.roughnessMap}
-                  roughness={0.8}
-                />
-              </mesh>
-              <mesh castShadow>
-                <boxGeometry args={[lidW + 0.005, lidH + 0.004, 0.046]} />
-                <meshPhysicalMaterial
-                  color={gift.accentColor}
-                  roughness={0.25}
-                  metalness={0.22}
-                  sheen={0.85}
-                />
-              </mesh>
-              <mesh castShadow>
-                <boxGeometry args={[0.046, lidH + 0.004, lidW + 0.005]} />
-                <meshPhysicalMaterial
-                  color={gift.accentColor}
-                  roughness={0.25}
-                  metalness={0.22}
-                  sheen={0.85}
-                />
-              </mesh>
-
-              <LuxuryBowAndTag accentColor={gift.accentColor} yOffset={lidH * 0.5} />
-            </group>
-          </group>
-        </group>
-      </RigidBody>
+  const collider =
+    look.archetype === 'orb' ? (
+      <BallCollider args={[0.205]} />
+    ) : look.archetype === 'hatbox' ? (
+      <CylinderCollider args={[0.175, 0.215]} />
+    ) : look.archetype === 'bombonera' ? (
+      <CylinderCollider args={[0.11, 0.24]} />
+    ) : look.archetype === 'prisma' ? (
+      <CylinderCollider args={[0.175, 0.23]} />
+    ) : look.archetype === 'cofre' ? (
+      <CuboidCollider args={[0.25, 0.125, 0.16]} />
+    ) : (
+      <CuboidCollider args={[0.19, 0.175, 0.19]} />
     );
-  }
 
-  // 2. MAISON ('hatbox'): Cylindrical Luxury Hatbox with Equatorial Satin Band & Articulated Lid
-  if (gift.archetype === 'hatbox') {
-    const r = 0.215;
-    const h = 0.30;
-    const lidR = r + 0.013;
-    const lidH = 0.058;
-
-    return (
-      <RigidBody
-        ref={bodyRef}
-        ccd
-        canSleep={false}
-        position={gift.spawnPosition}
-        rotation={gift.spawnRotation}
-        colliders={false}
-        restitution={0.26}
-        friction={0.78}
-        linearDamping={0.35}
-        angularDamping={0.62}
-        onCollisionEnter={handleCollision}
-      >
-        <CylinderCollider args={[(h + lidH * 0.5) * 0.5, r]} />
-
-        <group
-          ref={levitationGroupRef}
-          onClick={handleClick}
-          onDoubleClick={handleDoubleClick}
-          onPointerOver={handlePointerOver}
-          onPointerOut={handlePointerOut}
-        >
-          <GiftSurrealAura
-            isSelected={isSelected}
-            isHovered={isHovered}
-            gift={gift}
-            pieceNumber={pieceNumber}
-            haloRef={haloMeshRef}
-          />
-          {/* Cylindrical Cotton Rag Hatbox Body */}
-          <mesh castShadow receiveShadow position={[0, -0.014, 0]}>
-            <cylinderGeometry args={[r, r, h, 48]} />
-            <meshPhysicalMaterial
-              color={gift.bodyColor}
-              bumpMap={cottonTex.bumpMap}
-              bumpScale={0.005}
-              roughnessMap={cottonTex.roughnessMap}
-              roughness={0.8}
-            />
-          </mesh>
-
-          {/* Equatorial Satin Ribbon Band + Brass Cord Trim */}
-          <mesh position={[0, -0.02, 0]} castShadow>
-            <cylinderGeometry args={[r + 0.003, r + 0.003, 0.052, 48]} />
-            <meshPhysicalMaterial
-              color={gift.accentColor}
-              roughness={0.24}
-              metalness={0.24}
-              sheen={0.9}
-            />
-          </mesh>
-
-          {/* Warm Inner Chamber Glow when Opened */}
-          <mesh position={[0, h * 0.42, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[r * 0.84, 32]} />
-            <meshBasicMaterial ref={innerGlowMatRef} color={[0.4, 0.3, 0.15]} toneMapped={false} />
-          </mesh>
-
-          {/* Articulated Spring-Lifted Cylindrical Hatbox Lid */}
-          <group ref={lidGroupRef}>
-            <group position={[0, h * 0.5 - 0.004, 0]}>
-              <mesh castShadow receiveShadow>
-                <cylinderGeometry args={[lidR, lidR, lidH, 48]} />
-                <meshPhysicalMaterial
-                  color={gift.bodyColor}
-                  bumpMap={cottonTex.bumpMap}
-                  bumpScale={0.005}
-                  roughnessMap={cottonTex.roughnessMap}
-                  roughness={0.78}
-                />
-              </mesh>
-              {/* Rim Satin Trim */}
-              <mesh position={[0, -lidH * 0.22, 0]}>
-                <cylinderGeometry args={[lidR + 0.0025, lidR + 0.0025, 0.016, 48]} />
-                <meshPhysicalMaterial color={gift.accentColor} roughness={0.25} metalness={0.28} />
-              </mesh>
-
-              <LuxuryBowAndTag accentColor={gift.accentColor} yOffset={lidH * 0.5} />
-            </group>
-          </group>
-        </group>
-      </RigidBody>
-    );
-  }
-
-  // 3. ORBE ('orb'): Optical Refractive Glass Sphere with Floating Golden Crystal/Scroll & Crown
-  const orbR = 0.205;
   return (
     <RigidBody
       ref={bodyRef}
@@ -647,14 +364,13 @@ export function PhysicsGift({ gift }: PhysicsGiftProps) {
       position={gift.spawnPosition}
       rotation={gift.spawnRotation}
       colliders={false}
-      restitution={0.46}
-      friction={0.48}
-      linearDamping={0.42}
-      angularDamping={0.92}
+      restitution={glass ? 0.46 : cylinder ? 0.26 : 0.28}
+      friction={glass ? 0.48 : 0.76}
+      linearDamping={glass ? 0.42 : 0.35}
+      angularDamping={glass ? 0.92 : 0.58}
       onCollisionEnter={handleCollision}
     >
-      <BallCollider args={[orbR]} />
-
+      {collider}
       <group
         ref={levitationGroupRef}
         onClick={handleClick}
@@ -663,62 +379,18 @@ export function PhysicsGift({ gift }: PhysicsGiftProps) {
         onPointerOut={handlePointerOut}
       >
         <GiftSurrealAura
-            isSelected={isSelected}
-            isHovered={isHovered}
-            gift={gift}
-            pieceNumber={pieceNumber}
-            haloRef={haloMeshRef}
-          />
-        {/* Refractive Blown-Glass Optical Sphere */}
-        <mesh castShadow receiveShadow>
-          <sphereGeometry args={[orbR, 48, 48]} />
-          <meshPhysicalMaterial
-            color="#f5f8f6"
-            transmission={0.93}
-            thickness={0.62}
-            ior={1.49}
-            attenuationColor={gift.bodyColor}
-            attenuationDistance={0.58}
-            roughness={0.04}
-            metalness={0.0}
-            iridescence={0.35}
-            iridescenceIOR={1.34}
-            clearcoat={1.0}
-            clearcoatRoughness={0.04}
-            envMapIntensity={1.45}
-          />
-        </mesh>
-
-        {/* Floating & Rotating Luminous Golden Crystal + Rolled Vellum Scroll Inside */}
-        <group ref={orbCrystalRef}>
-          <mesh scale={[0.048, 0.082, 0.048]}>
-            <octahedronGeometry args={[1, 0]} />
-            <meshBasicMaterial ref={innerGlowMatRef} color={[2.1, 1.72, 1.05]} toneMapped={false} />
-          </mesh>
-          {/* Miniature Rolled Golden Vellum Scroll Ring */}
-          <mesh rotation={[0.45, 0.2, 0.65]}>
-            <torusGeometry args={[0.068, 0.0045, 10, 40]} />
-            <meshStandardMaterial
-              color={gift.accentColor}
-              metalness={0.94}
-              roughness={0.16}
-              emissive={gift.accentColor}
-              emissiveIntensity={0.35}
-            />
-          </mesh>
-        </group>
-
-        {/* Sculpted Metallic Crown Collar + Suspension Bail */}
-        <group position={[0, orbR * 0.94, 0]}>
-          <mesh castShadow>
-            <cylinderGeometry args={[0.042, 0.056, 0.032, 24]} />
-            <meshStandardMaterial color={gift.accentColor} metalness={0.94} roughness={0.18} />
-          </mesh>
-          <mesh position={[0, 0.028, 0]}>
-            <torusGeometry args={[0.022, 0.0045, 10, 24]} />
-            <meshStandardMaterial color={gift.accentColor} metalness={0.95} roughness={0.15} />
-          </mesh>
-        </group>
+          isSelected={isSelected}
+          isHovered={isHovered}
+          gift={gift}
+          pieceNumber={pieceNumber}
+          haloRef={haloMeshRef}
+        />
+        <GiftSculpture
+          look={look}
+          lidRef={lidGroupRef}
+          orbCrystalRef={orbCrystalRef}
+          innerGlowMatRef={innerGlowMatRef}
+        />
       </group>
     </RigidBody>
   );

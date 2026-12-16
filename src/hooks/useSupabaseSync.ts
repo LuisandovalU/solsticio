@@ -9,10 +9,13 @@ import { useSolsticioStore } from '../store/useSolsticioStore';
 import type {
   GiftItem,
   PendingGiftItem,
+  TreeLightsMode,
+  TreeOrnamentsStyle,
   TreeRecord,
+  TreeTopperType,
   VipInviteRecord,
 } from '../types/solsticio';
-import { isTreeTimeLocked } from '../utils/moderationUtils';
+import { extractTreeSlugFromLocation, isTreeTimeLocked } from '../utils/moderationUtils';
 import { soundEngine } from '../utils/soundEngine';
 
 /**
@@ -80,17 +83,16 @@ export function useSupabaseSync() {
     async function loadTreeData() {
       setIsLoadingTree(true);
       try {
-        const params = new URLSearchParams(window.location.search);
-        const requestedSlug = params.get('tree')?.trim().toLowerCase();
+        const requestedSlug = extractTreeSlugFromLocation();
 
         let treeRow: Record<string, unknown> | null = null;
+        const treeColumns =
+          'id, slug, owner_id, owner_name, edition, atmosphere, glaze_color, topper, lights_mode, ornaments_style, unlock_at, privacy_mode, secret_question, require_approval, created_at';
 
         if (requestedSlug) {
           const { data } = await client
             .from('trees')
-            .select(
-              'id, slug, owner_id, owner_name, edition, atmosphere, unlock_at, privacy_mode, secret_question, require_approval, created_at'
-            )
+            .select(treeColumns)
             .eq('slug', requestedSlug)
             .maybeSingle();
           treeRow = data;
@@ -99,9 +101,7 @@ export function useSupabaseSync() {
         if (!treeRow && authUser && !authUser.isDemo) {
           const { data } = await client
             .from('trees')
-            .select(
-              'id, slug, owner_id, owner_name, edition, atmosphere, unlock_at, privacy_mode, secret_question, require_approval, created_at'
-            )
+            .select(treeColumns)
             .eq('owner_id', authUser.id)
             .order('created_at', { ascending: false })
             .limit(1)
@@ -112,9 +112,7 @@ export function useSupabaseSync() {
         if (!treeRow) {
           const { data } = await client
             .from('trees')
-            .select(
-              'id, slug, owner_id, owner_name, edition, atmosphere, unlock_at, privacy_mode, secret_question, require_approval, created_at'
-            )
+            .select(treeColumns)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle();
@@ -133,6 +131,11 @@ export function useSupabaseSync() {
           ownerName: String(treeRow.owner_name),
           edition: treeRow.edition as TreeRecord['edition'],
           atmosphere: treeRow.atmosphere as TreeRecord['atmosphere'],
+          glazeColor: (treeRow.glaze_color as string | undefined) ?? undefined,
+          topper: (treeRow.topper as TreeTopperType | undefined) ?? undefined,
+          lightsMode: (treeRow.lights_mode as TreeLightsMode | undefined) ?? undefined,
+          ornamentsStyle:
+            (treeRow.ornaments_style as TreeOrnamentsStyle | undefined) ?? undefined,
           unlockAt: (treeRow.unlock_at as string | null) ?? null,
           privacyMode: treeRow.privacy_mode as TreeRecord['privacyMode'],
           secretQuestion: (treeRow.secret_question as string | null) ?? null,
@@ -163,6 +166,10 @@ export function useSupabaseSync() {
           seal: row.seal,
           bodyColor: row.box_color,
           accentColor: row.ribbon_color,
+          pattern: row.pattern,
+          ribbonStyle: row.ribbon_style,
+          bowStyle: row.bow_style,
+          charm: row.charm,
           createdAt: row.created_at,
           spawnPosition: [row.spawn_x, 0.3, row.spawn_z],
           spawnRotation: [0, row.rotation_y ?? 0, 0],
@@ -177,7 +184,7 @@ export function useSupabaseSync() {
           const { data: pendRows } = await client
             .from('gifts')
             .select(
-              'id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, box_color, ribbon_color, archetype, seal, status, ai_verified, spawn_x, spawn_z, rotation_y, created_at'
+              'id, tree_id, sender_user_id, sender_name, sender_avatar, sender_email_masked, box_color, ribbon_color, archetype, seal, pattern, ribbon_style, bow_style, charm, status, ai_verified, spawn_x, spawn_z, rotation_y, created_at'
             )
             .eq('tree_id', treeRecord.id)
             .eq('status', 'pending')
@@ -194,6 +201,10 @@ export function useSupabaseSync() {
             seal: p.seal,
             bodyColor: p.box_color,
             accentColor: p.ribbon_color,
+            pattern: p.pattern,
+            ribbonStyle: p.ribbon_style,
+            bowStyle: p.bow_style,
+            charm: p.charm,
             aiVerified: Boolean(p.ai_verified),
             spawnX: p.spawn_x,
             spawnZ: p.spawn_z,
@@ -291,6 +302,10 @@ export function useSupabaseSync() {
               seal: (row.seal as GiftItem['seal']) ?? 'deseo',
               bodyColor: String(row.box_color ?? '#efeae0'),
               accentColor: String(row.ribbon_color ?? '#d8b777'),
+              pattern: row.pattern as GiftItem['pattern'],
+              ribbonStyle: row.ribbon_style as GiftItem['ribbonStyle'],
+              bowStyle: row.bow_style as GiftItem['bowStyle'],
+              charm: row.charm as GiftItem['charm'],
               createdAt: String(row.created_at ?? new Date().toISOString()),
               spawnPosition: [
                 Number(row.spawn_x ?? 1.35),
@@ -329,6 +344,10 @@ export function useSupabaseSync() {
               seal: (row.seal as PendingGiftItem['seal']) ?? 'deseo',
               bodyColor: String(row.box_color ?? '#efeae0'),
               accentColor: String(row.ribbon_color ?? '#d8b777'),
+              pattern: row.pattern as PendingGiftItem['pattern'],
+              ribbonStyle: row.ribbon_style as PendingGiftItem['ribbonStyle'],
+              bowStyle: row.bow_style as PendingGiftItem['bowStyle'],
+              charm: row.charm as PendingGiftItem['charm'],
               aiVerified: Boolean(row.ai_verified),
               spawnX: Number(row.spawn_x ?? 1.35),
               spawnZ: Number(row.spawn_z ?? 0.95),

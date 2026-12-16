@@ -4,7 +4,7 @@ import confetti from 'canvas-confetti';
 import { ArrowLeft, ArrowRight, Check, Lock, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
-import { WAX_SEALS } from '../../types/solsticio';
+import { GIFT_ARCHETYPE_META, WAX_SEALS } from '../../types/solsticio';
 import { nudgeSingleGift } from '../../utils/physicsRegistry';
 import { soundEngine } from '../../utils/soundEngine';
 import { UserAvatar } from './GoogleAuthButton';
@@ -150,11 +150,7 @@ export function GiftCardModal() {
                   <span className="text-[10.5px] tracking-wider uppercase opacity-50">
                     Obra N.º {String(activeIndex + 1).padStart(2, '0')} /{' '}
                     {String(gifts.length).padStart(2, '0')} ·{' '}
-                    {activeGift.archetype === 'orb'
-                      ? 'Cristal Murano'
-                      : activeGift.archetype === 'hatbox'
-                        ? 'Maison Satén'
-                        : 'Atelier Algodón'}
+                    {GIFT_ARCHETYPE_META[activeGift.archetype]?.cardLabel ?? 'Pieza'}
                   </span>
                 </div>
               </div>
