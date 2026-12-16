@@ -348,7 +348,7 @@ export function CreateTreeModal() {
 
                   <a
                     href={`https://wa.me/?text=${encodeURIComponent(
-                      `Creé mi árbol de invierno en saveourdate.es. Entra a mi enlace para dejarme un regalo con dedicatoria: ${finalShareUrl}`
+                      `Creé mi árbol de invierno en SaveOurDate. Entra a mi enlace para dejarme un regalo con dedicatoria: ${finalShareUrl}`
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"

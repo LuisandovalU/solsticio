@@ -86,8 +86,8 @@ export async function exportEditorialPoster({
   ctx.fillStyle = meta.posterInkHex;
   ctx.textBaseline = 'alphabetic';
 
-  ctx.font = 'italic 600 54px "Bodoni Moda", "Didot", serif';
-  ctx.fillText('saveourdate.es', frameX, 108);
+  ctx.font = 'italic 600 58px "Bodoni Moda", "Didot", serif';
+  ctx.fillText('SaveOurDate', frameX, 108);
 
   ctx.textAlign = 'right';
   ctx.font = '600 14px "Cinzel", "Times New Roman", serif';
@@ -110,7 +110,7 @@ export async function exportEditorialPoster({
 
   ctx.globalAlpha = 0.55;
   ctx.font = '500 13px "Outfit", -apple-system, sans-serif';
-  ctx.fillText('INSTALACIÓN ESCULTÓRICA COLABORATIVA · SAVEOURDATE.ES', frameX, frameY + frameH + 98);
+  ctx.fillText('INSTALACIÓN ESCULTÓRICA COLABORATIVA · SAVEOURDATE 2026', frameX, frameY + frameH + 98);
 
   ctx.textAlign = 'right';
   const yearStamp = new Date().toLocaleDateString('es-ES', {

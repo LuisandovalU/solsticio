@@ -45,8 +45,8 @@ export function SolsticioLockup({
   return (
     <div className={`solsticio-lockup ${light ? 'is-light' : 'is-night'}`}>
       <h1 className="solsticio-wordmark" onDoubleClick={onSecret} title="Doble clic para invocar una lluvia secreta de regalos">
-        <span className="sr-only">saveourdate.es</span>
-        <span aria-hidden="true">saveourdate.es</span>
+        <span className="sr-only">SaveOurDate</span>
+        <span aria-hidden="true">SaveOurDate</span>
         <span className="solsticio-star" style={{ left: '18%', top: '8%' }} aria-hidden="true" />
         <span className="solsticio-star" style={{ left: '61%', top: '4%', animationDelay: '1.1s' }} aria-hidden="true" />
         <span className="solsticio-star" style={{ left: '86%', top: '22%', animationDelay: '0.5s' }} aria-hidden="true" />
