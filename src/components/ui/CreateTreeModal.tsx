@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
+  Camera,
   Check,
   ChevronDown,
   Copy,
@@ -34,6 +35,7 @@ import {
   slugifyTreeName,
 } from '../../utils/moderationUtils';
 import { soundEngine } from '../../utils/soundEngine';
+import { exportEditorialPoster } from '../../utils/posterExport';
 
 const TOPPER_OPTIONS: ReadonlyArray<{
   id: TreeTopperType;
@@ -355,6 +357,27 @@ export function CreateTreeModal() {
                     <MessageCircle className="h-4 w-4" />
                     <span>Compartir mi árbol por WhatsApp</span>
                   </a>
+
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const count = useSolsticioStore.getState().gifts.length;
+                      const ok = await exportEditorialPoster({
+                        atmosphere,
+                        edition,
+                        giftCount: count,
+                      });
+                      if (ok) {
+                        toast.success('Foto lista para tu Estado de WhatsApp', {
+                          description: 'Súbela como imagen en tu Estado o Historia y pega tu enlace.',
+                        });
+                      }
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-current/20 px-4 py-2.5 text-xs font-medium opacity-90 transition-opacity hover:opacity-100"
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                    <span>Descargar foto para Estado / Historia</span>
+                  </button>
 
                   <button
                     type="button"
