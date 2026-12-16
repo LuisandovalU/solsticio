@@ -1,9 +1,9 @@
-import { Suspense, useEffect } from 'react';
+import { Component, Suspense, useEffect, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { Physics } from '@react-three/rapier';
 import * as THREE from 'three';
 import { AtmosphereRig } from './AtmosphereRig';
-import { TerrazzoPedestal } from './TerrazzoPedestal';
+import { TerrazzoColliders, TerrazzoPedestalVisual } from './TerrazzoPedestal';
 import { SculpturalTree } from './SculpturalTree';
 import { PrismStar } from './PrismStar';
 import { SpiralGarland } from './SpiralGarland';
@@ -19,9 +19,40 @@ import { ConstellationThreads } from './ConstellationThreads';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
 import { resetIntroTimeline } from '../../utils/introTimeline';
 
-function SceneContent() {
-  const gifts = useSolsticioStore((s) => s.gifts);
+/**
+ * Isolates optional subsystems (Rapier WASM physics / EffectComposer) so a mobile WebGL
+ * driver quirk or slow WASM load can NEVER blank out the core 3D tree & pedestal.
+ */
+class SceneSubsystemBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean }
+> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  render() {
+    return this.state.hasError ? null : this.props.children;
+  }
+}
 
+function PhysicsLayer() {
+  const gifts = useSolsticioStore((s) => s.gifts);
+  return (
+    <SceneSubsystemBoundary>
+      <Suspense fallback={null}>
+        <Physics gravity={[0, -14.8, 0]} timeStep={1 / 60}>
+          <TerrazzoColliders />
+          {gifts.map((gift) => (
+            <PhysicsGift key={gift.id} gift={gift} />
+          ))}
+        </Physics>
+      </Suspense>
+    </SceneSubsystemBoundary>
+  );
+}
+
+function SceneContent() {
   useEffect(() => {
     resetIntroTimeline();
   }, []);
@@ -29,13 +60,8 @@ function SceneContent() {
   return (
     <>
       <AtmosphereRig />
-
-      <Physics gravity={[0, -14.8, 0]} timeStep={1 / 60}>
-        <TerrazzoPedestal />
-        {gifts.map((gift) => (
-          <PhysicsGift key={gift.id} gift={gift} />
-        ))}
-      </Physics>
+      <TerrazzoPedestalVisual />
+      <PhysicsLayer />
 
       <SculpturalTree />
       <PrismStar />
@@ -48,7 +74,10 @@ function SceneContent() {
 
       <CameraDirector />
       <CursorWindSensor />
-      <PostProcessingRig />
+
+      <SceneSubsystemBoundary>
+        <PostProcessingRig />
+      </SceneSubsystemBoundary>
     </>
   );
 }

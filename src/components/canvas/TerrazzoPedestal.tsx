@@ -77,12 +77,7 @@ function createPlanarMappedTerrazzoGeometry(): THREE.LatheGeometry {
   return geom;
 }
 
-export function TerrazzoPedestal() {
-  const atmosphere = useSolsticioStore((s) => s.atmosphere);
-  const textures = useMemo(() => getTerrazzoTextures(), []);
-  const slabGeometry = useMemo(() => createPlanarMappedTerrazzoGeometry(), []);
-  const normalScale = useMemo(() => new THREE.Vector2(0.46, 0.46), []);
-
+export function TerrazzoColliders() {
   // 16 invisible perimeter retention walls at r = 2.40 (height = 0.95)
   const perimeterWalls = useMemo(() => {
     const count = 16;
@@ -108,30 +103,36 @@ export function TerrazzoPedestal() {
     return walls;
   }, []);
 
+  return (
+    <RigidBody type="fixed" colliders={false} friction={0.82} restitution={0.22}>
+      {/* 1. Deep solid pedestal foundation cylinder whose top planar face is strictly at y = 0.000 */}
+      <CylinderCollider args={[2.0, PEDESTAL_RADIUS]} position={[0, -2.0, 0]} />
+      {/* 2. Central sculptural trunk collider */}
+      <CylinderCollider args={[1.6, TRUNK_COLLIDER_RADIUS]} position={[0, 1.6, 0]} />
+      {/* 3. Invisible 16-segment perimeter retention ring at r = 2.40 */}
+      {perimeterWalls.map((w) => (
+        <CuboidCollider
+          key={w.key}
+          args={[w.halfWidth, PEDESTAL_WALL_HEIGHT * 0.5, 0.06]}
+          position={w.position}
+          rotation={w.rotation}
+          friction={0.35}
+          restitution={0.32}
+        />
+      ))}
+    </RigidBody>
+  );
+}
+
+export function TerrazzoPedestalVisual() {
+  const atmosphere = useSolsticioStore((s) => s.atmosphere);
+  const textures = useMemo(() => getTerrazzoTextures(), []);
+  const slabGeometry = useMemo(() => createPlanarMappedTerrazzoGeometry(), []);
+  const normalScale = useMemo(() => new THREE.Vector2(0.46, 0.46), []);
   const contactOpacity = atmosphere === 'marfil' ? 0.42 : atmosphere === 'ocaso' ? 0.52 : 0.62;
 
   return (
     <group>
-      {/* Static Physics Colliders */}
-      <RigidBody type="fixed" colliders={false} friction={0.82} restitution={0.22}>
-        {/* 1. Deep solid pedestal foundation cylinder whose top planar face is strictly at y = 0.000 (prevents tunneling at any frame rate) */}
-        <CylinderCollider args={[2.0, PEDESTAL_RADIUS]} position={[0, -2.0, 0]} />
-
-        {/* 2. Central sculptural trunk collider so gifts bounce organically off the core */}
-        <CylinderCollider args={[1.6, TRUNK_COLLIDER_RADIUS]} position={[0, 1.6, 0]} />
-
-        {/* 3. Invisible 16-segment perimeter retention ring at r = 2.40 */}
-        {perimeterWalls.map((w) => (
-          <CuboidCollider
-            key={w.key}
-            args={[w.halfWidth, PEDESTAL_WALL_HEIGHT * 0.5, 0.06]}
-            position={w.position}
-            rotation={w.rotation}
-            friction={0.35}
-            restitution={0.32}
-          />
-        ))}
-      </RigidBody>
 
       {/* Visual Turned Terrazzo Slab (top = 0.000) with high-frequency Sobel NormalMap & RoughnessMap */}
       <mesh geometry={slabGeometry} receiveShadow castShadow>

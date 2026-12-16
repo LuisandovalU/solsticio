@@ -7,6 +7,7 @@ import {
   EyeOff,
   Gift,
   Lightbulb,
+  MoreHorizontal,
   Music,
   Plus,
   Share2,
@@ -83,6 +84,7 @@ export function StudioOverlay() {
   const [uiEntranceSettled, setUiEntranceSettled] = useState(false);
   const [isShowerActive, setIsShowerActive] = useState(false);
   const [isCinemaMode, setIsCinemaMode] = useState(false);
+  const [isMobileToolsOpen, setIsMobileToolsOpen] = useState(false);
   const lastShowerAtRef = useRef(0);
   const dockMagnetRef = useRef<HTMLDivElement>(null);
 
@@ -413,7 +415,7 @@ export function StudioOverlay() {
             })}
           </motion.div>
 
-          {/* Frosted Glass Circular Utility Buttons + Owner Spoiler-Free Inbox + 1-Tap Google Identity */}
+          {/* Frosted Glass Circular Utility Buttons + Mobile Tools Drawer + Identity */}
           <motion.div
             initial={{ opacity: 0, y: -12 }}
             animate={headerVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: -12 }}
@@ -422,100 +424,114 @@ export function StudioOverlay() {
               delay: uiEntranceSettled ? 0 : 0.34,
               ease: editorialEase,
             }}
-            className="flex flex-wrap items-center gap-1.5"
+            className="relative flex flex-wrap items-center justify-center gap-1.5"
           >
-            <button
-              type="button"
-              onClick={() => setIsCinemaMode(true)}
-              title="Modo Contemplación Surrealista (tecla H)"
-              aria-label="Activar Modo Contemplación"
-              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover}`}
-            >
-              <Eye className="h-4 w-4" strokeWidth={1.7} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                toggleLightsMode();
-                void soundEngine.playEditionPulse();
-              }}
-              title={
-                lightsMode === 'navidenas'
-                  ? 'Luces navideñas multicolor activas (toca para blanco cálido)'
-                  : 'Luces blancas cálidas activas (toca para multicolor navideño)'
-              }
-              aria-label="Cambiar modo de luces navideñas"
-              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
-                lightsMode === 'navidenas'
-                  ? isLightMode
-                    ? 'ring-1 ring-[#b81d24]/45 text-[#9e1b22]'
-                    : 'border-[#e8d3a6]/45 bg-[#e8d3a6]/14 text-[#ffd98e]'
-                  : 'opacity-80'
-              }`}
-            >
-              <Lightbulb className="h-4 w-4" strokeWidth={1.75} />
-            </button>
+            {/* Desktop-only expanded utility icons; on mobile (< lg) tucked into the sleek '...' menu */}
+            <div className="hidden items-center gap-1.5 lg:flex">
+              <button
+                type="button"
+                onClick={() => setIsCinemaMode(true)}
+                title="Modo Contemplación Surrealista (tecla H)"
+                aria-label="Activar Modo Contemplación"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover}`}
+              >
+                <Eye className="h-4 w-4" strokeWidth={1.7} />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleLightsMode();
+                  void soundEngine.playEditionPulse();
+                }}
+                title={
+                  lightsMode === 'navidenas'
+                    ? 'Luces navideñas multicolor activas (toca para blanco cálido)'
+                    : 'Luces blancas cálidas activas (toca para multicolor navideño)'
+                }
+                aria-label="Cambiar modo de luces navideñas"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
+                  lightsMode === 'navidenas'
+                    ? isLightMode
+                      ? 'ring-1 ring-[#b81d24]/45 text-[#9e1b22]'
+                      : 'border-[#e8d3a6]/45 bg-[#e8d3a6]/14 text-[#ffd98e]'
+                    : 'opacity-80'
+                }`}
+              >
+                <Lightbulb className="h-4 w-4" strokeWidth={1.75} />
+              </button>
 
-            <button
-              type="button"
-              onClick={toggleSnow}
-              title={snowEnabled ? 'Ocultar nieve' : 'Activar nieve'}
-              aria-label="Alternar nieve volumétrica"
-              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
-                snowEnabled ? 'ring-1 ring-current/25' : 'opacity-55'
-              }`}
-            >
-              <Snowflake className="h-4 w-4" strokeWidth={1.7} />
-            </button>
+              <button
+                type="button"
+                onClick={toggleSnow}
+                title={snowEnabled ? 'Ocultar nieve' : 'Activar nieve'}
+                aria-label="Alternar nieve volumétrica"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
+                  snowEnabled ? 'ring-1 ring-current/25' : 'opacity-55'
+                }`}
+              >
+                <Snowflake className="h-4 w-4" strokeWidth={1.7} />
+              </button>
 
-            <button
-              type="button"
-              onClick={handleAmbientToggle}
-              title={
-                ambientMusicEnabled
-                  ? 'Pausar música ambiental'
-                  : 'Activar música ambiental'
-              }
-              aria-label="Alternar paisaje sonoro ambiental"
-              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
-                ambientMusicEnabled
-                  ? isLightMode
-                    ? 'bg-[#191917] text-[#f7f5ef]'
-                    : 'border-[#e8d3a6]/50 bg-[#e8d3a6]/20 text-[#f3dfb4]'
-                  : 'opacity-75'
-              }`}
-            >
-              <Music className="h-4 w-4" strokeWidth={1.7} />
-            </button>
+              <button
+                type="button"
+                onClick={handleAmbientToggle}
+                title={
+                  ambientMusicEnabled
+                    ? 'Pausar música ambiental'
+                    : 'Activar música ambiental'
+                }
+                aria-label="Alternar paisaje sonoro ambiental"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
+                  ambientMusicEnabled
+                    ? isLightMode
+                      ? 'bg-[#191917] text-[#f7f5ef]'
+                      : 'border-[#e8d3a6]/50 bg-[#e8d3a6]/20 text-[#f3dfb4]'
+                    : 'opacity-75'
+                }`}
+              >
+                <Music className="h-4 w-4" strokeWidth={1.7} />
+              </button>
 
-            <button
-              type="button"
-              onClick={handleMuteToggle}
-              title={muted ? 'Activar sonido' : 'Silenciar audio'}
-              aria-label="Silenciar o activar sonido"
-              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
-                muted ? 'opacity-50' : ''
-              }`}
-            >
-              {muted ? (
-                <VolumeX className="h-4 w-4" strokeWidth={1.7} />
-              ) : (
-                <Volume2 className="h-4 w-4" strokeWidth={1.7} />
-              )}
-            </button>
+              <button
+                type="button"
+                onClick={handleMuteToggle}
+                title={muted ? 'Activar sonido' : 'Silenciar audio'}
+                aria-label="Silenciar o activar sonido"
+                className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} ${
+                  muted ? 'opacity-50' : ''
+                }`}
+              >
+                {muted ? (
+                  <VolumeX className="h-4 w-4" strokeWidth={1.7} />
+                ) : (
+                  <Volume2 className="h-4 w-4" strokeWidth={1.7} />
+                )}
+              </button>
 
+              <button
+                type="button"
+                onClick={handleExportPoster}
+                disabled={isExporting}
+                title="Exportar Postal Editorial 4:5 (1080×1350 PNG)"
+                aria-label="Exportar Postal 4:5"
+                className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} disabled:opacity-45`}
+              >
+                <Camera className="h-3.5 w-3.5" strokeWidth={1.7} />
+                <span className="text-[11px] font-medium tracking-wider uppercase">
+                  Postal 4:5
+                </span>
+              </button>
+            </div>
+
+            {/* Mobile compact tools menu trigger */}
             <button
               type="button"
-              onClick={handleExportPoster}
-              disabled={isExporting}
-              title="Exportar Postal Editorial 4:5 (1080×1350 PNG)"
-              aria-label="Exportar Postal 4:5"
-              className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover} disabled:opacity-45`}
+              onClick={() => setIsMobileToolsOpen((v) => !v)}
+              aria-label="Más opciones"
+              aria-expanded={isMobileToolsOpen}
+              className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all lg:hidden ${glassSurface} ${iconBtnHover}`}
             >
-              <Camera className="h-3.5 w-3.5" strokeWidth={1.7} />
-              <span className="hidden text-[11px] font-medium tracking-wider uppercase lg:inline">
-                Postal 4:5
-              </span>
+              <MoreHorizontal className="h-4 w-4" strokeWidth={1.8} />
             </button>
 
             <button
@@ -537,6 +553,81 @@ export function StudioOverlay() {
             >
               <Share2 className="h-3.5 w-3.5" strokeWidth={1.7} />
             </button>
+
+            {/* Mobile dropdown tools panel */}
+            <AnimatePresence>
+              {isMobileToolsOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.96 }}
+                  transition={{ duration: 0.18 }}
+                  className={`absolute top-11 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-2xl lg:hidden ${glassSurface}`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleLightsMode();
+                      void soundEngine.playEditionPulse();
+                    }}
+                    aria-label="Cambiar modo de luces navideñas"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ${iconBtnHover}`}
+                  >
+                    <Lightbulb className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleSnow}
+                    aria-label="Alternar nieve"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ${iconBtnHover} ${
+                      snowEnabled ? '' : 'opacity-45'
+                    }`}
+                  >
+                    <Snowflake className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAmbientToggle}
+                    aria-label="Música ambiental"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ${iconBtnHover} ${
+                      ambientMusicEnabled ? 'text-[#e8d3a6]' : 'opacity-70'
+                    }`}
+                  >
+                    <Music className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleMuteToggle}
+                    aria-label="Silenciar"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ${iconBtnHover}`}
+                  >
+                    {muted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileToolsOpen(false);
+                      void handleExportPoster();
+                    }}
+                    aria-label="Postal 4:5"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ${iconBtnHover}`}
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsMobileToolsOpen(false);
+                      setIsCinemaMode(true);
+                    }}
+                    aria-label="Modo Contemplación"
+                    className={`flex h-8 w-8 cursor-pointer items-center justify-center rounded-full ${iconBtnHover}`}
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Owner-Only Spoiler-Free Moderation Inbox Button */}
             {isOwner && (
@@ -723,7 +814,7 @@ export function StudioOverlay() {
           }
           className={`${
             dockHidden ? 'pointer-events-none' : 'pointer-events-auto'
-          } rounded-full border p-1.5 backdrop-blur-2xl transition-colors duration-500 ${glassSurface}`}
+          } max-w-[calc(100vw-20px)] rounded-full border p-1 backdrop-blur-2xl transition-colors duration-500 sm:p-1.5 ${glassSurface}`}
         >
           <div
             ref={dockMagnetRef}
@@ -738,7 +829,7 @@ export function StudioOverlay() {
             onPointerLeave={() => {
               if (dockMagnetRef.current) dockMagnetRef.current.style.transform = 'translate3d(0, 0, 0)';
             }}
-            className="flex items-center gap-2 transition-transform duration-200 ease-out"
+            className="flex items-center gap-1 transition-transform duration-200 ease-out sm:gap-2"
           >
           <motion.button
             type="button"
@@ -748,14 +839,15 @@ export function StudioOverlay() {
               void soundEngine.ensureReady();
               setLeaveGiftOpen(true);
             }}
-            className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3.5 py-2.5 text-[13px] font-medium tracking-wide transition-colors sm:px-6 sm:text-sm ${
+            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-medium tracking-wide transition-colors sm:gap-2 sm:px-6 sm:py-2.5 sm:text-sm ${
               isLightMode
                 ? 'bg-[#191917] text-[#f8f6f0] hover:bg-[#2c2b27]'
                 : 'bg-[#e8d3a6] text-[#141519] hover:bg-[#f2dfb7]'
             }`}
           >
-            <Gift className="h-4 w-4" strokeWidth={1.8} />
-            <span>Dejar un regalo</span>
+            <Gift className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.8} />
+            <span className="sm:hidden">Regalar</span>
+            <span className="hidden sm:inline">Dejar un regalo</span>
           </motion.button>
 
           <motion.button
@@ -767,9 +859,9 @@ export function StudioOverlay() {
             }
             transition={{ duration: 0.5 }}
             onClick={handleShake}
-            className={`flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-full px-3 py-2.5 text-[13px] font-medium transition-colors sm:px-5 sm:text-sm ${iconBtnHover}`}
+            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-medium transition-colors sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm ${iconBtnHover}`}
           >
-            <Sparkles className="h-4 w-4" strokeWidth={1.7} />
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.7} />
             <span>Agitar</span>
           </motion.button>
 
@@ -777,17 +869,19 @@ export function StudioOverlay() {
             type="button"
             whileTap={{ scale: 0.97 }}
             onClick={handleCreateOwnTree}
-            className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2.5 text-[13px] font-medium transition-colors sm:px-4 sm:text-sm ${iconBtnHover}`}
+            className={`flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-2 text-xs font-medium transition-colors sm:gap-1.5 sm:px-4 sm:py-2.5 sm:text-sm ${iconBtnHover}`}
           >
             {isOwner ? (
               <>
-                <SlidersHorizontal className="h-4 w-4" strokeWidth={1.7} />
-                <span>Personalizar</span>
+                <SlidersHorizontal className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.7} />
+                <span className="sm:hidden">Editar</span>
+                <span className="hidden sm:inline">Personalizar</span>
               </>
             ) : (
               <>
-                <Plus className="h-4 w-4" strokeWidth={1.7} />
-                <span>Crear mi árbol</span>
+                <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4" strokeWidth={1.7} />
+                <span className="sm:hidden">Mi árbol</span>
+                <span className="hidden sm:inline">Crear mi árbol</span>
               </>
             )}
           </motion.button>

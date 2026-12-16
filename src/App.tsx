@@ -53,7 +53,7 @@ export function App() {
   return (
     <main
       style={{ backgroundColor: ATMOSPHERE_META[atmosphere].bgHex }}
-      className="relative h-screen w-screen overflow-hidden transition-colors duration-700"
+      className="relative h-[100dvh] w-screen overflow-hidden transition-colors duration-700"
     >
       {/* Full-bleed WebGL Sculptural Installation */}
       <SolsticioCanvas />
