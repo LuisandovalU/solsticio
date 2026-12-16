@@ -22,7 +22,17 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    touch-action: none;
+    /* Allow native pan/pinch-zoom on the page and in scrollable modals.
+       The 3D canvas element itself keeps `touch-action: none` for orbiting. */
+    touch-action: manipulation;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    touch-action: manipulation;
   }
 }
 
@@ -258,6 +268,15 @@
   }
 }
 
+/* Scrollable editorial panels (modals/sheets): native vertical touch scroll
+   with overscroll containment so the 3D scene behind never scrolls away. */
+.editorial-scroll {
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(140, 134, 122, 0.28) transparent;
+}
 /* Custom subtle scrollbars inside modals if needed on small screens */
 .editorial-scroll::-webkit-scrollbar {
   width: 4px;

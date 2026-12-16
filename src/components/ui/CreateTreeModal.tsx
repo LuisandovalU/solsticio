@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Camera,
   Check,
   ChevronDown,
   Copy,
@@ -9,6 +8,7 @@ import {
   Flower2,
   Heart,
   Link2,
+  Loader2,
   MessageCircle,
   Moon,
   ShieldCheck,
@@ -28,16 +28,14 @@ import {
   type TreeOrnamentsStyle,
   type TreeTopperType,
 } from '../../types/solsticio';
-import { GoogleOneTapGate, UserAvatar } from './GoogleAuthButton';
+import { UserAvatar } from './GoogleAuthButton';
+import { AuthPanel } from '../auth/AuthPanel';
 import {
   buildTreeShareUrl,
   isTreeTimeLocked,
   slugifyTreeName,
 } from '../../utils/moderationUtils';
 import { soundEngine } from '../../utils/soundEngine';
-import { renderStoryPosterFile } from '../../utils/posterExport';
-import { copyShareLink, shareStoryFile, storyShareHint } from '../../utils/storyShare';
-import { InstagramIcon } from './HowItWorksModal';
 
 const TOPPER_OPTIONS: ReadonlyArray<{
   id: TreeTopperType;
@@ -92,7 +90,6 @@ export function CreateTreeModal() {
   const setTopper = useSolsticioStore((s) => s.setTopper);
   const setLightsMode = useSolsticioStore((s) => s.setLightsMode);
   const setOrnamentsStyle = useSolsticioStore((s) => s.setOrnamentsStyle);
-  const signInWithGoogle = useSolsticioStore((s) => s.signInWithGoogle);
   const saveTreeConfiguration = useSolsticioStore((s) => s.saveTreeConfiguration);
 
   const isEditingExistingOwnerTree = Boolean(
@@ -111,6 +108,7 @@ export function CreateTreeModal() {
   const [requireApproval, setRequireApproval] = useState(true);
   const [sealUntilDec25, setSealUntilDec25] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Shareable Unique Link Confirmation Screen state
   const [publishedSlug, setPublishedSlug] = useState<string | null>(null);
@@ -120,6 +118,7 @@ export function CreateTreeModal() {
     if (!isOpen) {
       setPublishedSlug(null);
       setCopiedLink(false);
+      setSaveError(null);
       return;
     }
     if (isEditingExistingOwnerTree) {
@@ -199,10 +198,11 @@ export function CreateTreeModal() {
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!authUser) return;
+    if (!authUser || isSaving) return;
 
     const cleanName = (ownerNameInput.trim() || authUser.name).slice(0, 80);
 
+    setSaveError(null);
     setIsSaving(true);
     const res = await saveTreeConfiguration({
       slug: effectiveSlug,
@@ -228,7 +228,9 @@ export function CreateTreeModal() {
       setPublishedSlug(res.slug);
       void handleCopyUrl(buildTreeShareUrl(res.slug));
     } else {
-      toast.error(res.error ?? 'No se pudo guardar tu árbol.');
+      const message = res.error ?? 'No se pudo guardar tu árbol.';
+      setSaveError(message);
+      toast.error(message);
     }
   };
 
@@ -253,7 +255,7 @@ export function CreateTreeModal() {
             animate={{ opacity: 1, x: 0, y: 0 }}
             exit={{ opacity: 0, x: 24, y: 16 }}
             transition={{ type: 'spring', stiffness: 330, damping: 30 }}
-            className={`pointer-events-auto relative flex max-h-[min(44dvh,420px)] w-full flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl lg:max-h-none lg:h-full lg:w-[min(400px,36vw)] lg:rounded-3xl ${panelClass}`}
+            className={`pointer-events-auto relative flex max-h-[min(92dvh,720px)] w-full flex-col overflow-hidden rounded-t-3xl border backdrop-blur-2xl lg:max-h-none lg:h-full lg:w-[min(400px,36vw)] lg:rounded-3xl ${panelClass}`}
           >
             {/* Header */}
             <div
@@ -289,17 +291,17 @@ export function CreateTreeModal() {
             </div>
 
             {!authUser ? (
-              <div className="editorial-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-6">
-                <GoogleOneTapGate
+              <div className="editorial-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-6">
+                <AuthPanel
                   isLight={isLight}
-                  onSignIn={(role) => void signInWithGoogle(role)}
+                  intent="create"
                   subtitle="Conecta tu cuenta en 1 toque para reservar tu enlace único y evitar spam anónimo."
                   showDemoGuest={false}
                 />
               </div>
             ) : publishedSlug ? (
               /* STEP 2: CELEBRATORY SHAREABLE UNIQUE LINK SCREEN */
-              <div className="editorial-scroll flex flex-1 flex-col justify-between overflow-y-auto px-5 py-6 sm:px-6">
+              <div className="editorial-scroll flex min-h-0 flex-1 flex-col justify-between overflow-y-auto overscroll-contain px-5 py-6 sm:px-6">
                 <div className="space-y-4">
                   <div
                     className={`rounded-2xl border p-4 ${
@@ -362,68 +364,6 @@ export function CreateTreeModal() {
 
                   <button
                     type="button"
-                    onClick={async () => {
-                      const state = useSolsticioStore.getState();
-                      await copyShareLink(finalShareUrl);
-                      const file = await renderStoryPosterFile({
-                        atmosphere,
-                        edition,
-                        giftCount: state.gifts.length,
-                        ownerName: state.activeTree.ownerName,
-                        shareUrl: finalShareUrl,
-                      });
-                      if (!file) {
-                        toast.error('No se pudo preparar la historia');
-                        return;
-                      }
-                      const result = await shareStoryFile(
-                        file,
-                        `Déjame un regalo en mi árbol de invierno: ${finalShareUrl}`
-                      );
-                      if (result === 'cancelled') return;
-                      toast.success('Historia lista para Instagram', {
-                        description: storyShareHint('instagram'),
-                      });
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#833ab4] via-[#fd1d1d] to-[#fcb045] px-5 py-3 text-xs font-semibold tracking-wide text-white transition-opacity hover:opacity-95"
-                  >
-                    <InstagramIcon className="h-4 w-4" />
-                    <span>Compartir en Instagram Stories</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const state = useSolsticioStore.getState();
-                      await copyShareLink(finalShareUrl);
-                      const file = await renderStoryPosterFile({
-                        atmosphere,
-                        edition,
-                        giftCount: state.gifts.length,
-                        ownerName: state.activeTree.ownerName,
-                        shareUrl: finalShareUrl,
-                      });
-                      if (!file) {
-                        toast.error('No se pudo preparar la historia');
-                        return;
-                      }
-                      const result = await shareStoryFile(
-                        file,
-                        `Déjame un regalo en mi árbol de invierno: ${finalShareUrl}`
-                      );
-                      if (result === 'cancelled') return;
-                      toast.success('Historia lista para WhatsApp', {
-                        description: storyShareHint('whatsapp'),
-                      });
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border border-current/20 px-4 py-2.5 text-xs font-medium opacity-90 transition-opacity hover:opacity-100"
-                  >
-                    <Camera className="h-3.5 w-3.5" />
-                    <span>Historia de WhatsApp</span>
-                  </button>
-
-                  <button
-                    type="button"
                     onClick={() => setPublishedSlug(null)}
                     className="w-full cursor-pointer rounded-full border border-current/15 px-4 py-2.5 text-xs font-medium opacity-80 hover:opacity-100"
                   >
@@ -442,7 +382,7 @@ export function CreateTreeModal() {
             ) : (
               /* STEP 1: LIVE VISUAL TREE CUSTOMIZER + UNIQUE LINK GENERATOR */
               <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
-                <div className="editorial-scroll flex-1 space-y-5 overflow-y-auto px-5 py-4 sm:px-6">
+                <div className="editorial-scroll min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
                   {/* Nombre + Vista previa en vivo del enlace único */}
                   <div>
                     <div className="mb-1.5 flex items-center justify-between">
@@ -463,8 +403,13 @@ export function CreateTreeModal() {
                       type="text"
                       required
                       maxLength={60}
+                      autoComplete="name"
+                      enterKeyHint="next"
                       value={ownerNameInput}
-                      onChange={(e) => setOwnerNameInput(e.target.value)}
+                      onChange={(e) => {
+                        setOwnerNameInput(e.target.value);
+                        if (saveError) setSaveError(null);
+                      }}
                       placeholder="Ej. Luis Sandoval"
                       className={`w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none ${inputClass}`}
                     />
@@ -483,6 +428,10 @@ export function CreateTreeModal() {
                         <input
                           type="text"
                           maxLength={32}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          enterKeyHint="done"
                           aria-label="Identificador de tu enlace único"
                           value={slugTouched ? slugInput : effectiveSlug}
                           onChange={(e) => {
@@ -762,18 +711,35 @@ export function CreateTreeModal() {
 
                 {/* Footer fijo */}
                 <div
-                  className={`shrink-0 border-t px-5 py-3.5 sm:px-6 ${
+                  className={`shrink-0 border-t px-5 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:px-6 ${
                     isLight
                       ? 'border-[#191917]/10 bg-[#f8f6f0]'
                       : 'border-white/10 bg-[#121620]'
                   }`}
                 >
+                  {saveError && (
+                    <p
+                      role="alert"
+                      className={`mb-3 rounded-xl border px-3 py-2 text-left text-[11px] leading-relaxed ${
+                        isLight
+                          ? 'border-red-800/20 bg-red-50 text-red-900'
+                          : 'border-red-300/25 bg-red-400/10 text-red-100'
+                      }`}
+                    >
+                      {saveError}
+                    </p>
+                  )}
                   <button
                     type="submit"
                     disabled={isSaving}
-                    className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold transition-all disabled:opacity-45 ${primaryBtnClass}`}
+                    aria-busy={isSaving}
+                    className={`flex w-full cursor-pointer items-center justify-center gap-2 rounded-full py-3 text-sm font-semibold transition-all disabled:cursor-wait disabled:opacity-45 ${primaryBtnClass}`}
                   >
-                    <Sparkles className="h-4 w-4" />
+                    {isSaving ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-4 w-4" />
+                    )}
                     <span>
                       {isSaving
                         ? 'Guardando…'

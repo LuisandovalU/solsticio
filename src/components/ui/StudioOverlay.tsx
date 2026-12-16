@@ -37,6 +37,7 @@ import { SolsticioLockup } from './SolsticioLockup';
 import { CREATOR_CREDITS, InstagramIcon } from './HowItWorksModal';
 import { isTreeTimeLocked } from '../../utils/moderationUtils';
 import { ShareStorySheet } from './ShareStorySheet';
+import { ShareLinkPill } from './ShareLinkPill';
 
 const ATMOSPHERES: AtmosphereMode[] = ['marfil', 'ocaso', 'solsticio'];
 const EDITIONS: TreeEdition[] = ['gres', 'cristal', 'obsidiana'];
@@ -75,7 +76,6 @@ export function StudioOverlay() {
   const setOwnerInboxOpen = useSolsticioStore((s) => s.setOwnerInboxOpen);
   const setCreateTreeOpen = useSolsticioStore((s) => s.setCreateTreeOpen);
   const setHowItWorksOpen = useSolsticioStore((s) => s.setHowItWorksOpen);
-  const signInWithGoogle = useSolsticioStore((s) => s.signInWithGoogle);
   const triggerShake = useSolsticioStore((s) => s.triggerShake);
   const triggerPulse = useSolsticioStore((s) => s.triggerPulse);
   const spawnSecretShowerGift = useSolsticioStore((s) => s.spawnSecretShowerGift);
@@ -509,6 +509,11 @@ export function StudioOverlay() {
               </button>
             </div>
 
+            {/* Public-link pill (desktop header, next to POSTAL 4:5 / BANDEJA / profile) */}
+            <div className="hidden lg:block">
+              <ShareLinkPill light={isLightMode} onOpenStory={handleShare} />
+            </div>
+
             {/* Mobile compact tools menu trigger */}
             <button
               type="button"
@@ -646,9 +651,9 @@ export function StudioOverlay() {
             {!authUser ? (
               <button
                 type="button"
-                onClick={() => void signInWithGoogle('owner')}
-                title="Entrar con Google en 1 toque"
-                aria-label="Continuar con Google"
+                onClick={handleCreateOwnTree}
+                title="Entrar y crear mi árbol"
+                aria-label="Entrar y crear mi árbol"
                 className={`flex h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover}`}
               >
                 <GoogleMark className="h-3.5 w-3.5" />
@@ -683,6 +688,23 @@ export function StudioOverlay() {
             )}
           </motion.div>
         </div>
+
+        {/* Mobile floating share-link pill: below the header controls, clear of the
+            Marfil / Ocaso / Solsticio selector and of the tree/dock below. */}
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={headerVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: -10 }}
+          transition={{
+            duration: uiEntranceSettled ? 0.45 : 0.62,
+            delay: uiEntranceSettled ? 0 : 0.42,
+            ease: editorialEase,
+          }}
+          className={`${
+            headerVisible ? 'pointer-events-auto' : 'pointer-events-none'
+          } flex w-full justify-center lg:hidden`}
+        >
+          <ShareLinkPill light={isLightMode} mobile onOpenStory={handleShare} />
+        </motion.div>
       </header>
 
       {/* VERTICAL ARCHITECTURAL GALLERY SPINES (Wide Desktop Only) */}

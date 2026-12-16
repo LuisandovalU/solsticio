@@ -16,7 +16,8 @@ import {
 } from '../../types/solsticio';
 import { giftLookOf, randomGiftLook } from '../../utils/giftLook';
 import { soundEngine } from '../../utils/soundEngine';
-import { GoogleOneTapGate, UserAvatar } from './GoogleAuthButton';
+import { UserAvatar } from './GoogleAuthButton';
+import { AuthPanel } from '../auth/AuthPanel';
 import { GiftPreviewStage } from '../canvas/GiftPreviewStage';
 import { isSupabaseConfigured } from '../../lib/supabase';
 
@@ -80,7 +81,6 @@ export function LeaveGiftModal() {
   const authUser = useSolsticioStore((s) => s.authUser);
   const activeTree = useSolsticioStore((s) => s.activeTree);
   const urlVipToken = useSolsticioStore((s) => s.urlVipToken);
-  const signInWithGoogle = useSolsticioStore((s) => s.signInWithGoogle);
   const switchDemoIdentity = useSolsticioStore((s) => s.switchDemoIdentity);
   const signOut = useSolsticioStore((s) => s.signOut);
 
@@ -365,10 +365,11 @@ export function LeaveGiftModal() {
             </div>
 
             {!authUser ? (
-              <div className="editorial-scroll flex-1 overflow-y-auto px-5 py-6 sm:px-7">
-                <GoogleOneTapGate
+              <div className="editorial-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-7">
+                <AuthPanel
                   isLight={isLight}
-                  onSignIn={(role) => void signInWithGoogle(role)}
+                  intent="gift"
+                  subtitle={`Entra para dejar tu regalo en el árbol de ${activeTree.ownerName}.`}
                 />
               </div>
             ) : (

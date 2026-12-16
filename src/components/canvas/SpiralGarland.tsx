@@ -140,39 +140,51 @@ export function SpiralGarland() {
     };
   }, []);
 
-  // Populate static socket matrices & initial bulb matrices
-  useEffect(() => {
-    const dummy = new THREE.Object3D();
-    if (socketMeshRef.current) {
-      placements.forEach((p, idx) => {
-        dummy.position.copy(p.socketPosition);
-        dummy.quaternion.copy(p.quaternion);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        socketMeshRef.current!.setMatrixAt(idx, dummy.matrix);
-      });
-      socketMeshRef.current.instanceMatrix.needsUpdate = true;
-    }
-
-    if (bulbMeshRef.current) {
-      const darkInitColor = new THREE.Color(0, 0, 0);
-      placements.forEach((p, idx) => {
-        dummy.position.copy(p.position);
-        dummy.quaternion.copy(p.quaternion);
-        dummy.scale.set(0.75, 0.75, 0.75);
-        dummy.updateMatrix();
-        bulbMeshRef.current!.setMatrixAt(idx, dummy.matrix);
-        bulbMeshRef.current!.setColorAt(idx, darkInitColor);
-      });
-      bulbMeshRef.current.instanceMatrix.needsUpdate = true;
-      if (bulbMeshRef.current.instanceColor) {
-        bulbMeshRef.current.instanceColor.needsUpdate = true;
-      }
-    }
-  }, [placements]);
-
   const tempColor = useMemo(() => new THREE.Color(), []);
   const dummyObj = useMemo(() => new THREE.Object3D(), []);
+
+  // Populate static socket matrices & initial bulb matrices
+  useEffect(() => {
+    const socketMesh = socketMeshRef.current;
+    const bulbMesh = bulbMeshRef.current;
+
+    if (socketMesh) {
+      placements.forEach((p, idx) => {
+        dummyObj.position.copy(p.socketPosition);
+        dummyObj.quaternion.copy(p.quaternion);
+        dummyObj.scale.set(1, 1, 1);
+        dummyObj.updateMatrix();
+        socketMesh.setMatrixAt(idx, dummyObj.matrix);
+      });
+      socketMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    if (bulbMesh) {
+      tempColor.setRGB(0, 0, 0);
+      placements.forEach((p, idx) => {
+        dummyObj.position.copy(p.position);
+        dummyObj.quaternion.copy(p.quaternion);
+        dummyObj.scale.set(0.75, 0.75, 0.75);
+        dummyObj.updateMatrix();
+        bulbMesh.setMatrixAt(idx, dummyObj.matrix);
+        bulbMesh.setColorAt(idx, tempColor);
+      });
+      bulbMesh.instanceMatrix.needsUpdate = true;
+      if (bulbMesh.instanceColor) {
+        bulbMesh.instanceColor.needsUpdate = true;
+      }
+    }
+
+    // Free instance buffers + memoized geometries on unmount (declarative
+    // materials are auto-disposed by R3F).
+    return () => {
+      socketMesh?.dispose();
+      bulbMesh?.dispose();
+      tubeGeom.dispose();
+      bulbGeom.dispose();
+      socketGeom.dispose();
+    };
+  }, [placements, dummyObj, tempColor, tubeGeom, bulbGeom, socketGeom]);
 
   useFrame((state) => {
     const elapsedClock = state.clock.getElapsedTime();

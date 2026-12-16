@@ -35,6 +35,15 @@ import {
   slugifyTreeName,
 } from '../utils/moderationUtils';
 import { giftLookOf } from '../utils/giftLook';
+import {
+  formatAuthErrorMessage,
+  getInAppBrowserName,
+  getPublicSiteOrigin,
+  isInAppBrowser,
+  resolveAuthRedirectUrl,
+  type AuthActionResult,
+  type AuthIntent,
+} from '../features/auth/authRedirect';
 
 export const DEMO_OWNER_PROFILE: AuthUserProfile = {
   id: 'demo-owner-01',
@@ -310,7 +319,11 @@ interface SolsticioState {
   setIntroComplete: (complete: boolean) => void;
 
   setAuthUser: (user: AuthUserProfile | null) => void;
-  signInWithGoogle: (demoRole?: 'owner' | 'guest') => Promise<void>;
+  signInWithGoogle: (
+    demoRole?: 'owner' | 'guest',
+    intent?: AuthIntent
+  ) => Promise<AuthActionResult>;
+  signInWithEmail: (email: string, intent?: AuthIntent) => Promise<AuthActionResult>;
   switchDemoIdentity: (role: 'owner' | 'guest') => void;
   signOut: () => Promise<void>;
 
@@ -489,23 +502,72 @@ export const useSolsticioStore = create<SolsticioState>()(
 
       setAuthUser: (authUser) => set({ authUser }),
 
-      signInWithGoogle: async (demoRole = 'owner') => {
+      signInWithGoogle: async (demoRole = 'owner', intent = 'browse') => {
         if (isSupabaseConfigured && supabase) {
-          await supabase.auth.signInWithOAuth({
-            provider: 'google',
-            options: {
-              redirectTo: window.location.href,
-              queryParams: {
-                prompt: 'select_account',
+          if (isInAppBrowser()) {
+            return {
+              ok: false,
+              error: `Google bloquea el acceso dentro de ${getInAppBrowserName() ?? 'este navegador integrado'}. Abre ${getPublicSiteOrigin()} en Safari o Chrome, o entra con tu correo.`,
+            };
+          }
+
+          try {
+            const { error } = await supabase.auth.signInWithOAuth({
+              provider: 'google',
+              options: {
+                redirectTo: resolveAuthRedirectUrl(intent),
+                queryParams: {
+                  prompt: 'select_account',
+                },
               },
-            },
-          });
-          return;
+            });
+            if (error) {
+              return { ok: false, error: formatAuthErrorMessage(error.name, error.message) };
+            }
+            return { ok: true };
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            return { ok: false, error: formatAuthErrorMessage('network', message) };
+          }
         }
 
         // Local Demo Mode 1-Tap Google Sign-In
         const profile = demoRole === 'guest' ? DEMO_GUEST_PROFILE : DEMO_OWNER_PROFILE;
         set({ authUser: profile });
+        return { ok: true };
+      },
+
+      signInWithEmail: async (email, intent = 'browse') => {
+        const trimmed = email.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed)) {
+          return { ok: false, error: 'Escribe un correo válido, por ejemplo nombre@correo.com.' };
+        }
+        if (!isSupabaseConfigured || !supabase) {
+          return {
+            ok: false,
+            error: 'El acceso por correo necesita Supabase configurado en las variables de entorno.',
+          };
+        }
+
+        try {
+          const { error } = await supabase.auth.signInWithOtp({
+            email: trimmed,
+            options: {
+              emailRedirectTo: resolveAuthRedirectUrl(intent),
+              shouldCreateUser: true,
+            },
+          });
+          if (error) {
+            return { ok: false, error: formatAuthErrorMessage(error.name, error.message) };
+          }
+          return {
+            ok: true,
+            message: `Te enviamos un enlace mágico a ${trimmed}. Ábrelo en este dispositivo para entrar.`,
+          };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          return { ok: false, error: formatAuthErrorMessage('network', message) };
+        }
       },
 
       switchDemoIdentity: (role) => {

@@ -1,12 +1,23 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Toaster } from 'sonner';
 import { SolsticioCanvas } from './components/canvas/SolsticioCanvas';
 import { StudioOverlay } from './components/ui/StudioOverlay';
-import { LeaveGiftModal } from './components/ui/LeaveGiftModal';
-import { GiftCardModal } from './components/ui/GiftCardModal';
-import { OwnerInboxModal } from './components/ui/OwnerInboxModal';
-import { CreateTreeModal } from './components/ui/CreateTreeModal';
 import { HowItWorksModal } from './components/ui/HowItWorksModal';
+
+// On-demand modals stay out of the initial chunk: the tree and dock paint
+// without parsing gift-creation / inbox / customizer code on mobile CPUs.
+const LeaveGiftModal = lazy(() =>
+  import('./components/ui/LeaveGiftModal').then((m) => ({ default: m.LeaveGiftModal })),
+);
+const GiftCardModal = lazy(() =>
+  import('./components/ui/GiftCardModal').then((m) => ({ default: m.GiftCardModal })),
+);
+const OwnerInboxModal = lazy(() =>
+  import('./components/ui/OwnerInboxModal').then((m) => ({ default: m.OwnerInboxModal })),
+);
+const CreateTreeModal = lazy(() =>
+  import('./components/ui/CreateTreeModal').then((m) => ({ default: m.CreateTreeModal })),
+);
 import { useSolsticioStore } from './store/useSolsticioStore';
 import { ATMOSPHERE_META } from './types/solsticio';
 import { soundEngine } from './utils/soundEngine';
@@ -91,10 +102,12 @@ export function App() {
       <StudioOverlay />
 
       {/* Spring-Animated Gift Creation, Inspection & Owner Moderation Modals */}
-      <LeaveGiftModal />
-      <GiftCardModal />
-      <OwnerInboxModal />
-      <CreateTreeModal />
+      <Suspense fallback={null}>
+        <LeaveGiftModal />
+        <GiftCardModal />
+        <OwnerInboxModal />
+        <CreateTreeModal />
+      </Suspense>
       <HowItWorksModal />
 
       {/* Stackable Editorial Notifications */}

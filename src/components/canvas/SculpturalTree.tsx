@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import {
@@ -245,6 +245,24 @@ export function SculpturalTree() {
   const sphereGeom = useMemo(() => new THREE.SphereGeometry(1, 36, 36), []);
   const teardropGeom = useMemo(() => createTeardropPendantGeometry(), []);
 
+  // Shared across all 48 baubles (instead of one declarative geometry/material
+  // per bauble): unit cylinder scaled per-thread, unit cap scaled per-radius.
+  // Final dimensions are identical to the previous per-bauble args.
+  const threadGeom = useMemo(() => new THREE.CylinderGeometry(1, 1, 1, 8), []);
+  const capGeom = useMemo(() => new THREE.CylinderGeometry(0.22, 0.27, 0.02, 14), []);
+  const threadMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#e0be77', metalness: 0.95, roughness: 0.2 }),
+    [],
+  );
+  const capMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#e4c27a', metalness: 0.96, roughness: 0.17 }),
+    [],
+  );
+  const loopMaterial = useMemo(
+    () => new THREE.MeshStandardMaterial({ color: '#ebd08e', metalness: 0.96, roughness: 0.16 }),
+    [],
+  );
+
   // 48 Golden-Angle Christmas Baubles (Esferas Navideñas) grouped by their parent tier (0..6)
   const ornamentsByTier = useMemo(() => {
     const all = generateGoldenAngleOrnaments(48);
@@ -365,6 +383,55 @@ export function SculpturalTree() {
         ? CERAMICA_BAUBLE_FINISHES
         : CRISTAL_BAUBLE_FINISHES;
 
+  // One shared physical material per finish (6) instead of 48 instances.
+  const baubleMaterials = useMemo(
+    () =>
+      activeFinishes.map(
+        (finish) =>
+          new THREE.MeshPhysicalMaterial({
+            color: finish.color,
+            metalness: finish.metalness,
+            roughness: finish.roughness,
+            clearcoat: finish.clearcoat,
+            clearcoatRoughness: 0.07,
+            envMapIntensity: 1.55,
+          }),
+      ),
+    [activeFinishes],
+  );
+
+  // Free GPU buffers for every geometry/material created outside JSX (R3F
+  // auto-disposes the declarative ones). Procedural textures are module-level
+  // cached singletons shared across mounts, so they are intentionally kept.
+  useEffect(
+    () => () => {
+      trunkGeom.dispose();
+      collarGeom.dispose();
+      tierGeometries.forEach((geom) => geom.dispose());
+      sphereGeom.dispose();
+      teardropGeom.dispose();
+      threadGeom.dispose();
+      capGeom.dispose();
+      threadMaterial.dispose();
+      capMaterial.dispose();
+      loopMaterial.dispose();
+      baubleMaterials.forEach((material) => material.dispose());
+    },
+    [
+      trunkGeom,
+      collarGeom,
+      tierGeometries,
+      sphereGeom,
+      teardropGeom,
+      threadGeom,
+      capGeom,
+      threadMaterial,
+      capMaterial,
+      loopMaterial,
+      baubleMaterials,
+    ],
+  );
+
   const handleTierPluck = (idx: number) => {
     tierPluckEnergy.current[idx] = 1.0;
     soundEngine.playTierHarmonic(idx);
@@ -453,7 +520,6 @@ export function SculpturalTree() {
               {/* 48 Classic Glossy / Antique / Ceramic Spherical Christmas Baubles */}
               {ornamentsStyle !== 'sin' &&
                 ornamentsByTier[idx].map((b) => {
-                const finish = activeFinishes[b.finishIndex % activeFinishes.length];
                 const wireLen = Math.max(0.018, b.capY - (b.position[1] + b.radius));
                 const localDropY = b.position[1] - b.capY;
                 const isDropAccent = b.id % 7 === 6;
@@ -468,42 +534,38 @@ export function SculpturalTree() {
                       else baublePivotRefs.current.delete(b.id);
                     }}
                   >
-                    {/* Fine Gold Ornament Hanger Thread */}
-                    <mesh position={[0, localDropY + b.radius + wireLen * 0.5, 0]}>
-                      <cylinderGeometry args={[0.0024, 0.0024, wireLen, 8]} />
-                      <meshStandardMaterial color="#e0be77" metalness={0.95} roughness={0.2} />
-                    </mesh>
-
-                    {/* Classic Scalloped Brass Christmas Bauble Cap (Casquillo de Esfera) + Wire Loop */}
-                    <mesh position={[0, localDropY + b.radius * 0.97, 0]}>
-                      <cylinderGeometry args={[b.radius * 0.22, b.radius * 0.27, 0.02, 14]} />
-                      <meshStandardMaterial color="#e4c27a" metalness={0.96} roughness={0.17} />
-                    </mesh>
+                    {/* Fine Gold Ornament Hanger Thread (shared unit cylinder) */}
                     <mesh
+                      geometry={threadGeom}
+                      material={threadMaterial}
+                      position={[0, localDropY + b.radius + wireLen * 0.5, 0]}
+                      scale={[0.0024, wireLen, 0.0024]}
+                    />
+
+                    {/* Classic Scalloped Brass Christmas Bauble Cap (shared unit cap) + Wire Loop */}
+                    <mesh
+                      geometry={capGeom}
+                      material={capMaterial}
+                      position={[0, localDropY + b.radius * 0.97, 0]}
+                      scale={[b.radius, 1, b.radius]}
+                    />
+                    <mesh
+                      material={loopMaterial}
                       position={[0, localDropY + b.radius * 0.97 + 0.013, 0]}
                       raycast={() => null}
                     >
                       <torusGeometry args={[b.radius * 0.11, 0.0022, 8, 18]} />
-                      <meshStandardMaterial color="#ebd08e" metalness={0.96} roughness={0.16} />
                     </mesh>
 
-                    {/* Glossy Spherical Christmas Bauble Body */}
+                    {/* Glossy Spherical Christmas Bauble Body (shared finish material) */}
                     <mesh
                       geometry={pendantGeom}
+                      material={baubleMaterials[b.finishIndex % baubleMaterials.length]}
                       position={[0, localDropY, 0]}
                       scale={b.radius}
                       castShadow
                       receiveShadow
-                    >
-                      <meshPhysicalMaterial
-                        color={finish.color}
-                        metalness={finish.metalness}
-                        roughness={finish.roughness}
-                        clearcoat={finish.clearcoat}
-                        clearcoatRoughness={0.07}
-                        envMapIntensity={1.55}
-                      />
-                    </mesh>
+                    />
                   </group>
                 );
               })}

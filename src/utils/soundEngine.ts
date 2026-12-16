@@ -1,4 +1,4 @@
-import * as Tone from 'tone';
+import type * as Tone from 'tone';
 import type { GiftArchetype } from '../types/solsticio';
 
 type AudioSessionNavigator = Navigator & {
@@ -38,6 +38,9 @@ class StudioSoundEngine {
   private initializing: Promise<void> | null = null;
   private isMuted = false;
   private ambientActive = false;
+  // Tone.js is imported dynamically on first use (first gesture / sound):
+  // it stays out of the initial bundle that mobile parses before first paint.
+  private toneLib: typeof Tone | null = null;
 
   private masterGain: Tone.Gain | null = null;
   private reverb: Tone.Reverb | null = null;
@@ -68,7 +71,8 @@ class StudioSoundEngine {
   public async ensureReady(): Promise<boolean> {
     prepareMobilePlayback();
     if (this.initialized) {
-      const context = Tone.getContext();
+      if (!this.toneLib) return false;
+      const context = this.toneLib.getContext();
       if (context.state !== 'running') {
         try {
           await context.resume();
@@ -86,6 +90,8 @@ class StudioSoundEngine {
     this.initializing = (async () => {
       try {
         prepareMobilePlayback();
+        const Tone = await import('tone');
+        this.toneLib = Tone;
         await Tone.start();
 
         this.masterGain = new Tone.Gain(this.isMuted ? 0 : 0.82).toDestination();
@@ -229,7 +235,7 @@ class StudioSoundEngine {
       if (!this.ambientActive || !this.padSynth || this.isMuted) return;
       const chord = this.winterChords[this.chordIndex % this.winterChords.length];
       this.chordIndex++;
-      const now = Tone.now();
+      const now = (this.toneLib?.now() ?? 0);
       this.padSynth.triggerAttackRelease(chord, 6.2, now, 0.42);
     };
 
@@ -240,7 +246,7 @@ class StudioSoundEngine {
       if (!this.ambientActive || !this.celestaSynth || this.isMuted) return;
       if (Math.random() > 0.35) {
         const note = this.sparkleNotes[Math.floor(Math.random() * this.sparkleNotes.length)];
-        this.celestaSynth.triggerAttackRelease(note, '8n', Tone.now(), 0.22);
+        this.celestaSynth.triggerAttackRelease(note, '8n', (this.toneLib?.now() ?? 0), 0.22);
       }
     }, 2800);
   }
@@ -275,7 +281,7 @@ class StudioSoundEngine {
     this.globalCollisionLastAt = nowMs;
 
     const normVel = Math.min(1, Math.max(0.12, (impactSpeed - 0.5) / 7.5));
-    const t = Tone.now();
+    const t = (this.toneLib?.now() ?? 0);
 
     if (archetype === 'orb') {
       const glassNotes = ['D6', 'F#6', 'A6', 'B6', 'E6'];
@@ -291,7 +297,7 @@ class StudioSoundEngine {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     const notes =
       archetype === 'orb'
         ? ['A4', 'E5', 'A5', 'C#6']
@@ -306,7 +312,7 @@ class StudioSoundEngine {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     this.celestaSynth.triggerAttackRelease(['F#5', 'A5'], '8n', now, 0.34);
   }
 
@@ -314,7 +320,7 @@ class StudioSoundEngine {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     const cascade = ['D5', 'F#5', 'A5', 'B5', 'D6', 'E6', 'F#6', 'A6'];
     cascade.forEach((note, idx) => {
       this.celestaSynth?.triggerAttackRelease(
@@ -330,7 +336,7 @@ class StudioSoundEngine {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     this.celestaSynth.triggerAttackRelease(['A4', 'E5', 'B5'], '4n', now, 0.28);
   }
 
@@ -338,7 +344,7 @@ class StudioSoundEngine {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     this.celestaSynth.triggerAttackRelease(['D4', 'A4'], '4n', now, 0.22);
   }
 
@@ -346,7 +352,7 @@ class StudioSoundEngine {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     const arpeggio =
       archetype === 'orb'
         ? ['E5', 'A5', 'C#6', 'E6']
@@ -374,14 +380,14 @@ class StudioSoundEngine {
     this.lastTierPluckAt = nowMs;
 
     const note = this.tierLydianScale[Math.max(0, Math.min(7, tierIndex))];
-    this.celestaSynth.triggerAttackRelease(note, '8n', Tone.now(), 0.24);
+    this.celestaSynth.triggerAttackRelease(note, '8n', (this.toneLib?.now() ?? 0), 0.24);
   }
 
   public async playGiftShowerCascade() {
     const ok = await this.ensureReady();
     if (!ok || this.isMuted || !this.celestaSynth) return;
 
-    const now = Tone.now();
+    const now = (this.toneLib?.now() ?? 0);
     const notes = ['A4', 'D5', 'E5', 'F#5', 'A5', 'B5', 'D6', 'F#6'];
     notes.forEach((note, idx) => {
       this.celestaSynth?.triggerAttackRelease(

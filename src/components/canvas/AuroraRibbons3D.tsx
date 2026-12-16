@@ -47,14 +47,14 @@ const RIBBON_FRAGMENT_SHADER = /* glsl */ `
     // Fine vertical borealis ray striations
     float rays = 0.55 + 0.45 * sin(vUv.x * 46.0 + vWave * 3.2 - uTime * 0.65 + uSeed);
     float secondaryRays = 0.6 + 0.4 * cos(vUv.x * 82.0 - uTime * 0.9 + uSeed * 3.0);
-    float ray Curtain = pow(rays * secondaryRays, 1.65);
+    float rayCurtain = pow(rays * secondaryRays, 1.65);
 
     vec3 col = mix(uColorLow, uColorHigh, smoothstep(0.12, 0.88, vUv.y + vWave * 0.15));
     float alpha = edgeX * edgeY * rayCurtain * uOpacity;
 
     gl_FragColor = vec4(col * 1.35, alpha);
   }
-`.replace('ray Curtain', 'rayCurtain');
+`;
 
 /**
  * Curved 3D Volumetric Silk Aurora Curtains floating in parallax space behind the sculpture.
@@ -81,7 +81,7 @@ function createCurvedRibbonGeometry(
     pos.setXYZ(i, x, y, z);
   }
 
-  geom.computeVertexNormals();
+  // No computeVertexNormals: the custom shaderMaterial never reads normals.
   return geom;
 }
 
@@ -91,14 +91,20 @@ export function AuroraRibbons3D() {
 
   const groupRef = useRef<THREE.Group>(null);
 
+  const ribbonGeomA = useMemo(() => createCurvedRibbonGeometry(13.5, 1.85, 4.2), []);
+  const ribbonGeomB = useMemo(() => createCurvedRibbonGeometry(16.2, 2.15, 4.8), []);
+
+  // Layer assignment only needs to run once after mount (the ribbons are
+  // static children), not on every render.
   useEffect(() => {
     groupRef.current?.traverse((obj) => {
       obj.layers.set(1);
     });
-  });
-
-  const ribbonGeomA = useMemo(() => createCurvedRibbonGeometry(13.5, 1.85, 4.2), []);
-  const ribbonGeomB = useMemo(() => createCurvedRibbonGeometry(16.2, 2.15, 4.8), []);
+    return () => {
+      ribbonGeomA.dispose();
+      ribbonGeomB.dispose();
+    };
+  }, [ribbonGeomA, ribbonGeomB]);
 
   const uniformsA = useMemo(
     () => ({

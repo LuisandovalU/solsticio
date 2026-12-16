@@ -1,5 +1,3 @@
-import { isSupabaseConfigured } from '../../lib/supabase';
-
 export function GoogleMark({ className = 'h-4 w-4' }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
@@ -44,6 +42,10 @@ export function UserAvatar({
       <img
         src={avatarUrl}
         alt={name}
+        width={32}
+        height={32}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         className={`${sizeClass} rounded-full object-cover ring-1 ring-current/20`}
       />
@@ -57,58 +59,5 @@ export function UserAvatar({
     >
       {initials || 'S'}
     </span>
-  );
-}
-
-export function GoogleOneTapGate({
-  isLight,
-  onSignIn,
-  subtitle = 'Para evitar trolls y anónimos, cada regalo lleva tu nombre y foto real verificada por Google.',
-  showDemoGuest = true,
-}: {
-  isLight: boolean;
-  onSignIn: (demoRole?: 'owner' | 'guest') => void;
-  subtitle?: string;
-  showDemoGuest?: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border p-5 text-center ${
-        isLight
-          ? 'border-[#191917]/12 bg-[#191917]/[0.03]'
-          : 'border-white/12 bg-white/[0.03]'
-      }`}
-    >
-      <span className="micro-label opacity-65">Identidad Verificada · 1 Toque</span>
-      <p className="mt-2 text-xs leading-relaxed opacity-75">{subtitle}</p>
-
-      <button
-        type="button"
-        onClick={() => onSignIn('owner')}
-        className={`mt-4 inline-flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-full border px-5 py-3 text-sm font-medium transition-all ${
-          isLight
-            ? 'border-[#191917]/15 bg-white text-[#191917] shadow-sm hover:bg-[#f4f2ec]'
-            : 'border-white/15 bg-white text-[#151619] shadow-md hover:bg-[#f4efe6]'
-        }`}
-      >
-        <GoogleMark className="h-4 w-4" />
-        <span>Continuar con Google</span>
-      </button>
-
-      {!isSupabaseConfigured && showDemoGuest && (
-        <div className="mt-3 flex flex-col items-center gap-1.5 border-t border-current/10 pt-3">
-          <span className="text-[11px] opacity-55">
-            Modo Demo Local activo (sin `.env` de Supabase):
-          </span>
-          <button
-            type="button"
-            onClick={() => onSignIn('guest')}
-            className="cursor-pointer text-xs underline underline-offset-4 opacity-75 transition-opacity hover:opacity-100"
-          >
-            Simular entrada con Google como Amigo Invitado
-          </button>
-        </div>
-      )}
-    </div>
   );
 }

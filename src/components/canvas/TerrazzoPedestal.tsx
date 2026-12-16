@@ -1,15 +1,8 @@
 import { useMemo } from 'react';
 import { ContactShadows } from '@react-three/drei';
-import { CuboidCollider, CylinderCollider, RigidBody } from '@react-three/rapier';
 import * as THREE from 'three';
 import { getTerrazzoTextures } from '../../utils/proceduralTextures';
-import {
-  PEDESTAL_RADIUS,
-  PEDESTAL_THICKNESS,
-  PEDESTAL_WALL_HEIGHT,
-  PEDESTAL_WALL_RADIUS,
-  TRUNK_COLLIDER_RADIUS,
-} from '../../utils/treeMath';
+import { PEDESTAL_RADIUS, PEDESTAL_THICKNESS } from '../../utils/treeMath';
 import { useSolsticioStore } from '../../store/useSolsticioStore';
 
 /**
@@ -75,53 +68,6 @@ function createPlanarMappedTerrazzoGeometry(): THREE.LatheGeometry {
 
   uv.needsUpdate = true;
   return geom;
-}
-
-export function TerrazzoColliders() {
-  // 16 invisible perimeter retention walls at r = 2.40 (height = 0.95)
-  const perimeterWalls = useMemo(() => {
-    const count = 16;
-    const walls: Array<{
-      key: number;
-      position: [number, number, number];
-      rotation: [number, number, number];
-      halfWidth: number;
-    }> = [];
-    const halfWidth = PEDESTAL_WALL_RADIUS * Math.tan(Math.PI / count) * 1.05;
-
-    for (let i = 0; i < count; i++) {
-      const theta = (i / count) * Math.PI * 2;
-      const x = Math.cos(theta) * PEDESTAL_WALL_RADIUS;
-      const z = Math.sin(theta) * PEDESTAL_WALL_RADIUS;
-      walls.push({
-        key: i,
-        position: [x, PEDESTAL_WALL_HEIGHT * 0.5, z],
-        rotation: [0, -theta + Math.PI * 0.5, 0],
-        halfWidth,
-      });
-    }
-    return walls;
-  }, []);
-
-  return (
-    <RigidBody type="fixed" colliders={false} friction={0.82} restitution={0.22}>
-      {/* 1. Deep solid pedestal foundation cylinder whose top planar face is strictly at y = 0.000 */}
-      <CylinderCollider args={[2.0, PEDESTAL_RADIUS]} position={[0, -2.0, 0]} />
-      {/* 2. Central sculptural trunk collider */}
-      <CylinderCollider args={[1.6, TRUNK_COLLIDER_RADIUS]} position={[0, 1.6, 0]} />
-      {/* 3. Invisible 16-segment perimeter retention ring at r = 2.40 */}
-      {perimeterWalls.map((w) => (
-        <CuboidCollider
-          key={w.key}
-          args={[w.halfWidth, PEDESTAL_WALL_HEIGHT * 0.5, 0.06]}
-          position={w.position}
-          rotation={w.rotation}
-          friction={0.35}
-          restitution={0.32}
-        />
-      ))}
-    </RigidBody>
-  );
 }
 
 export function TerrazzoPedestalVisual() {

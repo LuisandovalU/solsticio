@@ -10,6 +10,7 @@ import {
   getIntroElapsed,
 } from '../../utils/introTimeline';
 import { stepParallax } from '../../utils/parallaxInput';
+import { useSceneCapture } from '../../features/story/sceneCapture';
 
 export function CameraDirector() {
   const controlsRef = useRef<CameraControls>(null);
@@ -17,6 +18,7 @@ export function CameraDirector() {
   const isLeaveGiftOpen = useSolsticioStore((s) => s.isLeaveGiftOpen);
   const isCreateTreeOpen = useSolsticioStore((s) => s.isCreateTreeOpen);
   const setIntroComplete = useSolsticioStore((s) => s.setIntroComplete);
+  const capturing = useSceneCapture();
   const { size, camera } = useThree();
 
   useEffect(() => {
@@ -40,20 +42,34 @@ export function CameraDirector() {
   const masterCamY = isPortrait ? 3.45 : 2.98;
   const masterTargetY = isPortrait ? 2.74 : 2.48;
   const masterHorizDist = Math.hypot(masterX, masterZ);
+  const storyAspect = 1080 / 1920;
+  // Story posts are 9:16: zoom out just enough so a full-bleed crop keeps the whole tree centered.
+  const captureZoom =
+    aspect < storyAspect ? Math.min(1.36, storyAspect / Math.max(aspect, 0.38)) : 1.04;
   const customizerSidePanel = isCreateTreeOpen && size.width >= 1024;
   const customizerBottomSheet = isCreateTreeOpen && size.width < 1024;
-  const frameDist = customizerBottomSheet
-    ? masterHorizDist * (isPortrait ? 1.1 : 1.06)
+  const frameDist = capturing
+    ? masterHorizDist * captureZoom
+    : customizerBottomSheet
+      ? masterHorizDist * (isPortrait ? 1.1 : 1.06)
+      : customizerSidePanel
+        ? masterHorizDist * 1.02
+        : masterHorizDist;
+  const frameTargetX = capturing
+    ? 0
     : customizerSidePanel
-      ? masterHorizDist * 1.02
-      : masterHorizDist;
-  const frameTargetX = customizerSidePanel
-    ? Math.min(2.8, 1.15 + (420 / Math.max(size.width, 1)) * 3.2)
-    : 0;
-  const frameTargetY = customizerBottomSheet
-    ? masterTargetY - (isPortrait ? 2.05 : 1.55)
-    : masterTargetY;
-  const frameCamY = customizerBottomSheet ? masterCamY - 0.15 : masterCamY;
+      ? Math.min(2.8, 1.15 + (420 / Math.max(size.width, 1)) * 3.2)
+      : 0;
+  const frameTargetY = capturing
+    ? masterTargetY - (isPortrait ? 0.05 : 0.02)
+    : customizerBottomSheet
+      ? masterTargetY - (isPortrait ? 2.05 : 1.55)
+      : masterTargetY;
+  const frameCamY = capturing
+    ? masterCamY
+    : customizerBottomSheet
+      ? masterCamY - 0.15
+      : masterCamY;
 
   // Starting pose for the 1.8s opening dolly-in (exact z = 10.5 on desktop; proportional wider Z on portrait)
   const introStartZ = isPortrait ? masterZ + 1.9 : 10.5;
@@ -80,7 +96,7 @@ export function CameraDirector() {
   // Reframe smoothly on viewport resize once the 1.8s opening dolly-in has completed
   useEffect(() => {
     const ctrl = controlsRef.current;
-    if (!ctrl || !introDoneRef.current || selectedGiftId) return;
+    if (!ctrl || !introDoneRef.current || capturing || selectedGiftId) return;
 
     const currentAzimuth = ctrl.azimuthAngle || Math.atan2(masterX, masterZ);
     const camX = Math.sin(currentAzimuth) * frameDist;
@@ -94,11 +110,33 @@ export function CameraDirector() {
     masterX,
     masterZ,
     selectedGiftId,
+    capturing,
   ]);
 
   useEffect(() => {
     const ctrl = controlsRef.current;
-    if (!ctrl || !introDoneRef.current || selectedGiftId) return;
+    if (!ctrl) return;
+
+    if (capturing) {
+      if (!introDoneRef.current) {
+        introDoneRef.current = true;
+        setIntroComplete(true);
+      }
+      const azimuth = Math.atan2(masterX, masterZ);
+      ctrl.smoothTime = 0.08;
+      void ctrl.setLookAt(
+        Math.sin(azimuth) * frameDist,
+        frameCamY,
+        Math.cos(azimuth) * frameDist,
+        frameTargetX,
+        frameTargetY,
+        0,
+        false
+      );
+      return;
+    }
+
+    if (!introDoneRef.current || selectedGiftId) return;
 
     const azimuth = Math.atan2(masterX, masterZ);
     const camX = Math.sin(azimuth) * frameDist;
@@ -106,6 +144,7 @@ export function CameraDirector() {
     ctrl.smoothTime = 0.55;
     void ctrl.setLookAt(camX, frameCamY, camZ, frameTargetX, frameTargetY, 0, true);
   }, [
+    capturing,
     isCreateTreeOpen,
     frameDist,
     frameCamY,
@@ -114,12 +153,13 @@ export function CameraDirector() {
     masterX,
     masterZ,
     selectedGiftId,
+    setIntroComplete,
   ]);
 
   // Fly camera to close-up of selected gift, or glide back to editorial master shot on close
   useEffect(() => {
     const ctrl = controlsRef.current;
-    if (!ctrl) return;
+    if (!ctrl || capturing) return;
 
     if (selectedGiftId) {
       // If user clicks a gift early, immediately mark intro finished
@@ -159,6 +199,7 @@ export function CameraDirector() {
     prevSelectedRef.current = selectedGiftId;
   }, [
     selectedGiftId,
+    capturing,
     isPortrait,
     frameDist,
     frameCamY,
@@ -208,7 +249,13 @@ export function CameraDirector() {
     }
 
     // 3. Gentle idle auto-orbit + 35mm cinema breathing & subtle vitrine mouse parallax
-    if (!selectedGiftId && !isLeaveGiftOpen && !isCreateTreeOpen && !isUserInteracting.current) {
+    if (
+      !capturing &&
+      !selectedGiftId &&
+      !isLeaveGiftOpen &&
+      !isCreateTreeOpen &&
+      !isUserInteracting.current
+    ) {
       const idleSeconds = (performance.now() - lastInteractionEndedAt.current) / 1000;
       const elapsed = state.clock.getElapsedTime();
       if (idleSeconds > 1.8) {

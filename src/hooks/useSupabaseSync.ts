@@ -1,10 +1,7 @@
 import { useEffect } from 'react';
 import { toast } from 'sonner';
-import {
-  isSupabaseConfigured,
-  mapSupabaseUserToProfile,
-  supabase,
-} from '../lib/supabase';
+import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { useAuthSession } from '../features/auth/useAuthSession';
 import { useSolsticioStore } from '../store/useSolsticioStore';
 import type {
   GiftItem,
@@ -26,7 +23,8 @@ import { soundEngine } from '../utils/soundEngine';
  * 4. Supabase Realtime subscription (`INSERT` / `UPDATE` / `DELETE` on `public.gifts`) triggering live 3D Rapier sky drops
  */
 export function useSupabaseSync() {
-  const setAuthUser = useSolsticioStore((s) => s.setAuthUser);
+  useAuthSession();
+
   const setUrlVipToken = useSolsticioStore((s) => s.setUrlVipToken);
   const setIsLoadingTree = useSolsticioStore((s) => s.setIsLoadingTree);
   const setActiveTreeFromBackend = useSolsticioStore((s) => s.setActiveTreeFromBackend);
@@ -54,24 +52,7 @@ export function useSupabaseSync() {
     }
   }, [setUrlVipToken]);
 
-  // 2. Supabase Auth Google OAuth Session Sync
-  useEffect(() => {
-    if (!isSupabaseConfigured || !supabase) return;
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setAuthUser(session?.user ? mapSupabaseUserToProfile(session.user) : null);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      setAuthUser(session?.user ? mapSupabaseUserToProfile(session.user) : null);
-    });
-
-    return () => {
-      subscription.unsubscribe();
-    };
-  }, [setAuthUser]);
+  // 2. Supabase Auth session lifecycle is owned by useAuthSession()
 
   // 3. Hydrate Tree by `?tree=<slug>` (or Owner's latest tree / first public tree) from Supabase
   useEffect(() => {

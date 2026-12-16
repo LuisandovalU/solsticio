@@ -51,6 +51,9 @@ npx supabase functions deploy submit-gift --no-verify-jwt
    ```env
    VITE_SUPABASE_URL=https://<PROJECT_REF>.supabase.co
    VITE_SUPABASE_ANON_KEY=<TU_ANON_PUBLIC_KEY>
+   # Origen canónico de los enlaces compartibles (/t/<slug>) y del retorno de auth.
+   # Déjalo vacío en local si no aplicas; en producción usa tu dominio público.
+   VITE_PUBLIC_SITE_URL=https://saveourdate.es
    ```
 2. Prueba en local:
    ```bash
@@ -73,9 +76,10 @@ El repositorio ya incluye [`amplify.yml`](./amplify.yml) en la raíz para que AW
    ```
 2. En [AWS Amplify Console](https://console.aws.amazon.com/amplify/home) elige **Create new app → GitHub**, selecciona tu repositorio y la rama `main`.
 3. Amplify detectará automáticamente [`amplify.yml`](./amplify.yml) (`npm ci` → `npm run build` → `dist`).
-4. En **Environment variables** (antes de lanzar el deploy) agrega únicamente estas 2 variables públicas:
+4. En **Environment variables** (antes de lanzar el deploy) agrega estas 3 variables públicas:
    - `VITE_SUPABASE_URL` = `https://<PROJECT_REF>.supabase.co`
    - `VITE_SUPABASE_ANON_KEY` = `<TU_ANON_PUBLIC_KEY>`
+   - `VITE_PUBLIC_SITE_URL` = `https://saveourdate.es` (origen canónico de los enlaces `/t/<slug>` que se copian/comparten y de las redirecciones de autenticación; si se omite, la app usa `https://saveourdate.es` en producción y el origen local en desarrollo)
    *(Jamás pongas `OPENAI_API_KEY` ni `SUPABASE_SERVICE_ROLE_KEY` en Amplify; esas viven seguras en los secretos de Supabase Edge Functions).*
 5. Una vez desplegada la app, abre en Amplify el menú lateral **Hosting → Rewrites and redirects → Manage redirects** y añade **una regla SPA (tipo `200 (Rewrite)`)** para que los enlaces únicos `/t/tu-nombre` funcionen al compartirlos por WhatsApp:
    - **Source address**:

@@ -41,7 +41,7 @@ export function createSafeWebGLRenderer(defaults: RendererDefaults = {}): THREE.
     stencil: false,
     antialias: false,
     premultipliedAlpha: true,
-    preserveDrawingBuffer: false,
+    preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
     powerPreference: 'default',
     failIfMajorPerformanceCaveat: false,
   };
@@ -62,7 +62,24 @@ export function createSafeWebGLRenderer(defaults: RendererDefaults = {}): THREE.
   });
 }
 
+/**
+ * True for phones/tablets and low-end hardware where full DPR, shadow maps,
+ * N8AO and high particle counts would jeopardize frame rate. Evaluated once
+ * at startup by callers (mount-time), so a later resize/rotate never churns
+ * the renderer configuration mid-session.
+ */
 export function isConstrainedGpu(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768;
+  if (window.matchMedia('(pointer: coarse)').matches || window.innerWidth < 768) return true;
+  // Low-end laptops/desktops: few logical cores or little device memory.
+  if (typeof navigator.hardwareConcurrency === 'number' && navigator.hardwareConcurrency <= 4) {
+    return true;
+  }
+  const deviceMemory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  if (typeof deviceMemory === 'number' && deviceMemory <= 4) return true;
+  // Respect Save-Data: prefer the lighter GPU path on metered connections.
+  const connection = (
+    navigator as Navigator & { connection?: { saveData?: boolean } }
+  ).connection;
+  return connection?.saveData === true;
 }
