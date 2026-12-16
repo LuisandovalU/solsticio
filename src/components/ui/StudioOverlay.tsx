@@ -240,7 +240,7 @@ export function StudioOverlay() {
       : `Deja un regalo en el árbol de ${activeTree.ownerName}.`;
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Solsticio', text: shareText, url: shareUrl });
+        await navigator.share({ title: 'saveourdate.es', text: shareText, url: shareUrl });
         return;
       }
       await navigator.clipboard.writeText(`${shareText} ${shareUrl}`);
@@ -537,7 +537,7 @@ export function StudioOverlay() {
             <button
               type="button"
               onClick={() => setHowItWorksOpen(true)}
-              title="Cómo funciona Solsticio"
+              title="Cómo funciona saveourdate.es"
               aria-label="Cómo funciona"
               className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border backdrop-blur-xl transition-all ${glassSurface} ${iconBtnHover}`}
             >
@@ -712,7 +712,7 @@ export function StudioOverlay() {
           style={{ writingMode: 'vertical-rl' }}
           className="rotate-180 text-[9.5px] font-medium tracking-[0.26em] uppercase"
         >
-          SOLSTICIO · INSTALACIÓN DE LUZ & FÍSICA · MMXXVI
+          SAVEOURDATE.ES · INSTALACIÓN DE LUZ & FÍSICA · MMXXVI
         </span>
         <span className="h-12 w-px bg-current/40" />
       </motion.aside>

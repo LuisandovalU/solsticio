@@ -126,7 +126,7 @@ export function sanitizeGiftMessage(raw: string): {
       ok: false,
       clean,
       error:
-        'Tu mensaje contiene lenguaje ofensivo o inapropiado. Solsticio es un espacio de afecto.',
+        'Tu mensaje contiene lenguaje ofensivo o inapropiado. saveourdate.es es un espacio de afecto.',
     };
   }
 

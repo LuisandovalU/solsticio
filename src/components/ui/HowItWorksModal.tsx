@@ -29,7 +29,7 @@ const FAQ_ITEMS: readonly FaqItem[] = [
   {
     id: 'que-es',
     category: 'arbol',
-    question: '¿Qué es Solsticio?',
+    question: '¿Qué es saveourdate.es?',
     answer:
       'Una escultura de invierno en 3D para que tus amigos y tu familia te dejen regalos físicos con una dedicatoria dentro. Puedes sellar las cartas para abrirlas juntos el 25 de diciembre.',
   },
@@ -176,7 +176,7 @@ export function HowItWorksModal() {
                     Cómo funciona
                   </h2>
                   <p className="mt-1 text-xs opacity-60">
-                    Todo lo que necesitas saber sobre tu árbol de Solsticio.
+                    Todo lo que necesitas saber sobre tu árbol en saveourdate.es.
                   </p>
                 </div>
                 <button

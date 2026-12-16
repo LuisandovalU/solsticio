@@ -429,7 +429,7 @@ export function OwnerInboxModal() {
 
                         <a
                           href={`https://wa.me/?text=${encodeURIComponent(
-                            `Te comparto una invitación VIP (de 1 solo uso) para dejarme un regalo en mi árbol de Solsticio: ${latestVipUrl}`
+                            `Te comparto una invitación VIP (de 1 solo uso) para dejarme un regalo en mi árbol de saveourdate.es: ${latestVipUrl}`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
